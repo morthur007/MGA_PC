@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MPL-2.0
+using MGA_PC.KSP;
+using NUnit.Framework;
+namespace MGA_PC;
+public partial class Cases
+{
+    [Test]
+    public void WindowAndLegsRoundTrip()
+    {
+        That(ThemeGeometry.Window(new FlightMemory().width), Is.EqualTo("auto"));
+        That(ThemeGeometry.Window("NaN"), Is.EqualTo("auto"));
+        That(ThemeGeometry.Window("7500000"), Is.EqualTo("7500000"));
+        That(ThemeGeometry.Legs("0"),Is.EqualTo(1));
+        That(ThemeGeometry.Legs("99"),Is.EqualTo(5));
+        for(int count=0;count<=4;count++)
+        {
+            var node=new ConfigNode();
+            new FlightStore().Save(node,new FlightMemory{id="flight",legs=(count+1).ToString(),width="auto"});
+            var store=new FlightStore();
+            store.Load(node);
+            var saved=store.Find("flight");
+            int legs=ThemeGeometry.Legs(saved.legs);
+            That(legs-1,Is.EqualTo(count));
+            That(ThemeGeometry.Warn(legs),Is.EqualTo(count==4));
+            That(saved.width,Is.EqualTo("auto"));
+        }
+    }
+    [Test]
+    public void PillAndChromeDistance()
+    {
+        Near(ThemeGeometry.Distance(9,0,34,18,9),0);
+        Near(ThemeGeometry.Distance(17,9,34,18,9),-9);
+        That(ThemeGeometry.Distance(0,0,557,669,12),Is.GreaterThan(0));
+        Near(ThemeGeometry.Distance(556,100,557,669,12),-1);
+    }
+}

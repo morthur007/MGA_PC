@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MGA_PC.Search;
+using UnityEngine;
+namespace MGA_PC.KSP
+{
+    internal static class LunarFlight
+    {
+        // Use the near-body radius, not the much larger SOI, to bound absolute drift.
+        internal static double PeLimit(double radius) => Math.Min(25, Math.Max(5, 2e-7 * radius));
+        static InvalidOperationException Stop(Orbit o, string reason) => new InvalidOperationException(FormattableString.Invariant(
+            $"{reason} {o.referenceBody.bodyName} UT={o.StartUT:R} Pe alt.={(o.PeR - o.referenceBody.Radius) / 1000:F3} km"));
+        static void CheckSafe(Orbit o, double margin)
+        {
+            NodeChain.RequireSafe(o);
+            var b = o.referenceBody;
+            if (!(o.PeR > b.Radius + (b.atmosphere ? b.atmosphereDepth : 0) + margin))
+                throw Stop(o, MgaLoc.T("Passagem insegura"));
+        }
+        internal static void Corridor(IEnumerable<Orbit> patches, BrakePlan b, double since, double until, bool allowMoon)
+        {
+            int hits = 0;
+            foreach (var o in patches)
+            {
+                if (o?.referenceBody == null || o.StartUT <= since || o.StartUT >= until)
+                    continue;
+                string name = o.referenceBody.bodyName;
+                if (name == b.Planet)
+                    continue;
+                if (allowMoon && name == b.Moon && ++hits == 1)
+                {
+                    var moon = KspBodySnapshot.Capture(o.referenceBody, o.StartUT);
+                    double floor = MoonBrake.SafeRadius(moon, b.Clearance);
+                    if (!(o.PeR > floor && o.PeR < moon.Soi && b.MoonPe > floor &&
+                        o.StartUT < b.MoonPeUT && b.MoonPeUT < o.EndUT))
+                        throw Stop(o, MgaLoc.Format("Freio inseguro, Pe mínimo {0} em",Human.Alt(floor, moon.Radius)));
+                    if (!MoonBrake.SafeInbound(KspOrbitAdapter.At(o, o.StartUT), moon.Mu, floor, out var fromState) ||
+                        Math.Abs(fromState - o.PeR) > PeLimit(moon.Radius))
+                        throw Stop(o, MgaLoc.T("Estado de entrada lunar incompatível em"));
+                    Debug.Log(FormattableString.Invariant($"[MGA_PC] moonSafety body={moon.Name} actualMoonPeR={o.PeR:R} statePeR={fromState:R} minSafePeR={floor:R}"));
+                    if (!(Math.Abs(o.PeR - b.MoonPe) < PeLimit(o.referenceBody.Radius) && Math.Abs(o.StartUT - b.EntryUT) < 1))
+                        throw Stop(o, MgaLoc.T("Mira fora da tolerância em"));
+                    continue;
+                }
+                throw Stop(o, MgaLoc.T("SOI secundária"));
+            }
+            if (allowMoon && hits != 1)
+                throw new InvalidOperationException(MgaLoc.Format("Sem passagem confirmada em {0}. Confira o limite de encontros.",b.Moon));
+        }
+        internal static FlightNode Aim(BrakePlan b, Orbit patch, BodySnapshot moon, FlightNode n)
+        {
+            if (patch == null || patch.referenceBody.bodyName != b.Planet || n.ut < patch.StartUT ||
+                (n.ut > patch.EndUT && patch.patchEndTransition != Orbit.PatchTransitionType.FINAL))
+                throw new InvalidOperationException(MgaLoc.Format("Sem trecho de mira em {0}",b.Planet));
+            var state = KspOrbitAdapter.At(patch, n.ut);
+            var dv = MoonBrake.Retarget(state, n.ut, moon, b);
+            var test = LunarPolicy.Find(moon, new StateVector(state.R, state.V + dv), n.ut, b.MoonPeUT - n.ut);
+            double floor = MoonBrake.SafeRadius(moon, b.Clearance);
+            if (test == null || !(b.MoonPe > floor && test.PeR > floor && Math.Abs(test.PeR - b.MoonPe) < PeLimit(moon.Radius)))
+                throw new InvalidOperationException(MgaLoc.Format("Mira lunar insegura em {0}",b.Moon));
+            return Updated(n, n.ut, dv);
+        }
+        static FlightNode Updated(FlightNode n, double ut, Vec3d dv)
+        {
+            double delta = (dv - EjectionPlan.Read(n.burn)).Norm;
+            if (!(delta <= 10 && dv.Norm > 0))
+                throw new InvalidOperationException(MgaLoc.T("Correção lunar fora do limite"));
+            Debug.Log(FormattableString.Invariant($"[MGA_PC] {n.kind} {n.body} UT={ut:R} closedLoopCorrectionDv={delta:R}"));
+            return new FlightNode { kind = n.kind, body = n.body, burn = FlightPlan.V(dv), ut = ut, closedLoopCorrectionDv = delta };
+        }
+        internal static Orbit Return(BrakePlan b, IEnumerable<Orbit> patches)
+        {
+            Corridor(patches, b, b.AimUT, b.PeUT, true);
+            var back = patches.FirstOrDefault(o => o?.referenceBody?.bodyName == b.Planet && o.StartUT > b.MoonPeUT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
+            if (back == null)
+                throw new InvalidOperationException(MgaLoc.T("Sem retorno ao planeta. Confira o limite de encontros."));
+            CheckSafe(back, b.Margin);
+            var expected = new StateVector(EjectionPlan.Read(b.ReturnR), EjectionPlan.Read(b.ReturnV));
+            if (KeplerPropagator.Propagate(expected, back.referenceBody.gravParameter, back.StartUT - b.ExitUT, out var aligned) != SolverStatus.Success)
+                throw Stop(back, MgaLoc.T("Retorno inválido em"));
+            var state = KspOrbitAdapter.At(back, back.StartUT);
+            double dr = (state.R - aligned.R).Norm, dp = back.PeR - b.Pe;
+            Debug.Log(FormattableString.Invariant($"[MGA_PC] Freio {b.Moon} balístico lunar dv=0 m/s retorno {b.Planet} drM={dr:R} dPe={dp:R}"));
+            if (!(dr <= 2 * PeLimit(back.referenceBody.Radius) && Math.Abs(dp) <= PeLimit(back.referenceBody.Radius)))
+                throw Stop(back, MgaLoc.T("Desvio pós-lua em"));
+            return back;
+        }
+        internal static FlightNode Capture(BrakePlan b, Orbit back, FlightNode n)
+        {
+            double ut = back.epoch - back.meanAnomalyAtEpoch / back.meanMotion;
+            if (back.eccentricity < 1 && back.period > 0)
+                ut += Math.Ceiling((back.StartUT - ut) / back.period) * back.period;
+            if (!(ut > Planetarium.GetUniversalTime() && Math.Abs(ut - b.PeUT) < 5))
+                throw Stop(back, MgaLoc.T("Instante de captura inválido em"));
+            return Updated(n, ut, MoonBrake.Capture(KspOrbitAdapter.At(back, ut), back.referenceBody.gravParameter, b.Ap));
+        }
+        internal static double Verify(BrakePlan b, IEnumerable<Orbit> patches)
+        {
+            var back = Return(b, patches);
+            var final = b.Ballistic ? back : patches.FirstOrDefault(o => o?.referenceBody?.bodyName == b.Planet && o.patchStartTransition == Orbit.PatchTransitionType.MANEUVER && Math.Abs(o.StartUT - b.PeUT) < 5);
+            if (final == null)
+                throw new InvalidOperationException(MgaLoc.T("Sem trecho de captura no planeta"));
+            NodeChain.RequireSafe(final);
+            double ap = final.PeR * (1 + final.eccentricity) / (1 - final.eccentricity);
+            double da = ap - b.Ap, dp = final.PeR - b.Pe;
+            Debug.Log(FormattableString.Invariant($"[MGA_PC] pós-lua {b.Planet} dPe={dp:R} Ap={ap:R} dAp={da:R} ballistic={b.Ballistic}"));
+            if (!(final.eccentricity < 1 && Math.Abs(dp) < PeLimit(final.referenceBody.Radius) && Math.Abs(da) < Math.Max(10, 1e-7 * b.Ap)))
+                throw Stop(final, MgaLoc.T("Órbita final fora da tolerância em"));
+            return dp;
+        }
+    }
+}

@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using static System.Math;
+namespace MGA_PC
+{
+    public static class LiveTarget
+    {
+        // Preserve the encounter times and target positions of the accepted itinerary.
+        public static Vec3d Aim(StateVector current, double mu, Vec3d target, double dt)
+        {
+            if (LambertIzzo.Single(current.R, target, mu, dt, out var arc, current.R.Cross(current.V).Z < 0) != SolverStatus.Success)
+                throw new ArithmeticException("Alvo de correção inacessível");
+            return arc.V0 - current.V;
+        }
+        // Post-burn retargeting only. Fix the encounter position and epoch, varying
+        // the incoming velocity there until both arcs meet continuously at the SOI.
+        public static Vec3d AimEncounter(StateVector current, double primaryMu, double ut,
+            Boundary entry, double bodyMu, double encounterUT)
+        {
+            StateVector At(StateVector state, double mu, double dt)
+            {
+                if (KeplerPropagator.Propagate(state, mu, dt, out var result) != SolverStatus.Success)
+                    throw new ArithmeticException("Propagação da TCM inválida");
+                return result;
+            }
+            var local = new StateVector(EjectionPlan.Read(entry.localR), EjectionPlan.Read(entry.localV));
+            var planet = new StateVector(EjectionPlan.Read(entry.primaryR) - local.R, EjectionPlan.Read(entry.primaryV) - local.V);
+            var target = At(local, bodyMu, encounterUT - entry.ut);
+            Vec3d Residual(Vec3d velocity, out Vec3d correction)
+            {
+                var peri = new StateVector(target.R, velocity);
+                double dt = entry.ut - encounterUT;
+                for (int i = 0; i < 8; i++)
+                {
+                    var crossing = At(peri, bodyMu, dt);
+                    double rate = crossing.R.Normalized().Dot(crossing.V);
+                    double miss = crossing.R.Norm - local.R.Norm;
+                    if (!(rate < 0 && dt < 0))
+                        break;
+                    if (Abs(miss) < .0001)
+                    {
+                        var body = At(planet, primaryMu, dt + (encounterUT - entry.ut));
+                        if (LambertIzzo.Single(current.R, body.R + crossing.R, primaryMu, encounterUT - ut + dt,
+                            out var arc, current.R.Cross(current.V).Z < 0) != SolverStatus.Success)
+                            break;
+                        correction = arc.V0 - current.V;
+                        return arc.V1 - body.V - crossing.V;
+                    }
+                    dt -= miss / rate;
+                }
+                throw new ArithmeticException("Entrada da SOI inacessível no ajuste");
+            }
+            var v = target.V;
+            for (int i = 0; i < 8; i++)
+            {
+                var f = Residual(v, out var burn);
+                if (f.Norm < 1e-8)
+                    return burn;
+                const double h = .001;
+                Vec3d Column(Vec3d d) => (Residual(v + d, out _) - Residual(v - d, out _)) / (2 * h);
+                var a = Column(new Vec3d(h, 0, 0));
+                var b = Column(new Vec3d(0, h, 0));
+                var c = Column(new Vec3d(0, 0, h));
+                double det = a.Dot(b.Cross(c));
+                if (!(Abs(det) > 1e-12))
+                    break;
+                v -= new Vec3d(f.Dot(b.Cross(c)), a.Dot(f.Cross(c)), a.Dot(b.Cross(f))) / det;
+            }
+            throw new ArithmeticException("TCM sem convergência no encontro");
+        }
+        public static Vec3d EncounterBurn(StateVector actual, double mu, Boundary entry, Boundary exit, FlightNode planned)
+        {
+            if (planned.kind == "Flyby" && exit != null)
+                return Aim(actual, mu, EjectionPlan.Read(exit.localR), exit.ut - planned.ut);
+            if (planned.kind != "Capture")
+                throw new ArgumentException("Falta saída do flyby");
+            var arrival = new StateVector(EjectionPlan.Read(entry.localR), EjectionPlan.Read(entry.localV));
+            if (KeplerPropagator.Propagate(arrival, mu, planned.ut - entry.ut, out var peri) != SolverStatus.Success)
+                throw new ArithmeticException("Captura nominal inválida");
+            // Preserve the post-burn specific energy. Cancel radial velocity in the measured plane.
+            double speed2 = (peri.V + EjectionPlan.Read(planned.burn)).NormSq + 2 * mu * (1 / actual.R.Norm - 1 / peri.R.Norm);
+            if (!(speed2 > 0 && speed2 < 2 * mu / actual.R.Norm))
+                throw new ArithmeticException("Captura fora da órbita ligada");
+            var tangent = actual.R.Cross(actual.V).Cross(actual.R).Normalized();
+            return Sqrt(speed2) * tangent - actual.V;
+        }
+    }
+}

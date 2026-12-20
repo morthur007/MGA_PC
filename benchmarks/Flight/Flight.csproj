@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<TargetFramework>net8.0</TargetFramework>
+<TargetFramework Condition="'$(Legacy)'=='true'">net472</TargetFramework>
+<OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><LangVersion>10</LangVersion>
+</PropertyGroup>
+<ItemGroup>
+<ProjectReference Include="../../MGA_PC.Core/MGA_PC.Core.csproj"/>
+<Compile Include="../../MGA_PC.KSP/PlanningJob.cs"/>
+<Compile Include="../../MGA_PC.KSP/MgaLoc.cs"/>
+<Compile Include="../../MGA_PC.Cli/FlightData.cs" Condition="'$(Legacy)'!='true'"/>
+<Reference Include="System.Web.Extensions" Condition="'$(Legacy)'=='true'"/>
+</ItemGroup>
+</Project>

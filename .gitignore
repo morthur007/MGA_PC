@@ -1,0 +1,29 @@
+# .NET, editors and local release work
+bin/
+obj/
+TestResults/
+dist/
+release/out/
+.local/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.zip
+*.nupkg
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.tmp
+*.bak
+
+# Ignore runtime exports. Keep examples/flight visible for new regression fixtures.
+*.log
+!examples/retooled-202328.log
+dumps/
+snapshots/
+GameData/

@@ -1,0 +1,31 @@
+{
+  "NAME": "MGA_PC",
+  "URL": "https://raw.githubusercontent.com/morthur007/MGA_PC/main/release/1.12.5.version",
+  "DOWNLOAD": "https://github.com/morthur007/MGA_PC/releases",
+  "GITHUB": {
+    "USERNAME": "morthur007",
+    "REPOSITORY": "MGA_PC",
+    "ALLOW_PRE_RELEASE": true
+  },
+  "VERSION": {
+    "MAJOR": 0,
+    "MINOR": 9,
+    "PATCH": 0,
+    "BUILD": 0
+  },
+  "KSP_VERSION": {
+    "MAJOR": 1,
+    "MINOR": 12,
+    "PATCH": 5
+  },
+  "KSP_VERSION_MIN": {
+    "MAJOR": 1,
+    "MINOR": 12,
+    "PATCH": 5
+  },
+  "KSP_VERSION_MAX": {
+    "MAJOR": 1,
+    "MINOR": 12,
+    "PATCH": 5
+  }
+}

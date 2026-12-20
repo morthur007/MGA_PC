@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<ItemGroup><None Include="../examples/flight/**/*.json" Link="examples/flight/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+<ItemGroup><Compile Include="../MGA_PC.KSP/MgaLoc.cs;../MGA_PC.KSP/ThemeGeometry.cs;../MGA_PC.KSP/UpdateDeparture.cs;../MGA_PC.KSP/LunarFlight.cs;../MGA_PC.KSP/Presentation.cs;../MGA_PC.KSP/Feedback.cs;../MGA_PC.KSP/WarpSession.cs;../MGA_PC.KSP/FlightScenario.cs;../MGA_PC.KSP/FlightMemory.cs;../MGA_PC.KSP/LiveAdjustment.cs;../MGA_PC.KSP/NodeChain.cs;../MGA_PC.KSP/ManeuverNodeAdapter.cs;../MGA_PC.KSP/KspOrbitAdapter.cs" /></ItemGroup>
+<ItemGroup><None Include="../examples/*.jsonl" Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+<ItemGroup><None Include="../examples/*.log" Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+<ItemGroup>
+  <ProjectReference Include="../MGA_PC.Cli/MGA_PC.Cli.csproj" />
+  <None Include="../examples/*.json" Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+</ItemGroup>
+<ItemGroup><Compile Include="../MGA_PC.KSP/Json.cs" Link="FlightJson.cs" /></ItemGroup>
+<ItemGroup><Compile Include="../MGA_PC.KSP/PlanningJob.cs" Link="PlanningJob.cs" /></ItemGroup>
+<PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup><ProjectReference Include="../MGA_PC.Core/MGA_PC.Core.csproj"/></ItemGroup>
+<ItemGroup Condition="'$(NUnitLocal)'==''">
+<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1"/>
+<PackageReference Include="NUnit" Version="3.14.0"/>
+<PackageReference Include="NUnit3TestAdapter" Version="4.6.0"/>
+<Compile Remove="Offline.cs"/>
+</ItemGroup>
+<PropertyGroup Condition="'$(NUnitLocal)'!=''"><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup Condition="'$(NUnitLocal)'!=''"><Reference Include="nunit.framework" HintPath="$(NUnitLocal)"/></ItemGroup>
+<Target Name="OfflineTests" BeforeTargets="VSTest" DependsOnTargets="Build" Condition="'$(NUnitLocal)'!=''">
+<Exec Command="dotnet &quot;$(TargetPath)&quot;"/>
+</Target>
+</Project>

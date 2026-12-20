@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<ItemGroup><InternalsVisibleTo Include="MGA_PC.Tests" /></ItemGroup>
+<PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup><ProjectReference Include="../MGA_PC.Core/MGA_PC.Core.csproj"/></ItemGroup>
+<PropertyGroup><OutputType>Exe</OutputType></PropertyGroup></Project>

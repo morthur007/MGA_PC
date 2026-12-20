@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "kind": "snapshot",
+  "ut": 1234567,
+  "ksp": "synthetic",
+  "unity": "synthetic",
+  "frame": "Orbit.xyz",
+  "bodies": [
+    {
+      "name": "Sol",
+      "gravParameter": 132712440000000000000,
+      "Radius": 696340000,
+      "parent": null,
+      "orbit": null
+    },
+    {
+      "name": "Terra",
+      "parent": "Sol",
+      "gravParameter": 398600441800000,
+      "Radius": 6371000,
+      "atmosphere": true,
+      "atmosphereDepth": 140000,
+      "sphereOfInfluence": 924000000,
+      "orbit": {
+        "semiMajorAxis": 149597870700,
+        "eccentricity": 0.0167,
+        "inclinationDeg": 0.2,
+        "meanAnomalyAtEpochRad": 0,
+        "epoch": 1234567,
+        "lanDeg": 0,
+        "argumentOfPeriapsisDeg": 0,
+        "period": 31558196.020381216,
+        "state": {
+          "r": [
+            147099586259.31,
+            0,
+            0
+          ],
+          "v": [
+            0,
+            30286.135238964787,
+            105.71898490978391
+          ]
+        },
+        "samples": []
+      }
+    },
+    {
+      "name": "Vênus",
+      "parent": "Sol",
+      "gravParameter": 324859000000000,
+      "Radius": 6051800,
+      "atmosphere": true,
+      "atmosphereDepth": 250000,
+      "sphereOfInfluence": 616000000,
+      "orbit": {
+        "semiMajorAxis": 108208000000,
+        "eccentricity": 0.0068,
+        "inclinationDeg": 3.39,
+        "meanAnomalyAtEpochRad": 1.2,
+        "epoch": 1234567,
+        "lanDeg": 0,
+        "argumentOfPeriapsisDeg": 0,
+        "period": 19413914.22447582,
+        "state": {
+          "r": [
+            37832640828.93946,
+            100921920916.10422,
+            5978190714.238817
+          ],
+          "v": [
+            -32800.22368153908,
+            12490.569484035645,
+            739.8888747578454
+          ]
+        },
+        "samples": []
+      }
+    },
+    {
+      "name": "Marte",
+      "parent": "Sol",
+      "gravParameter": 42828400000000,
+      "Radius": 3389500,
+      "atmosphere": true,
+      "atmosphereDepth": 125000,
+      "sphereOfInfluence": 577000000,
+      "orbit": {
+        "semiMajorAxis": 227939000000,
+        "eccentricity": 0.0934,
+        "inclinationDeg": 1.85,
+        "meanAnomalyAtEpochRad": 3.4,
+        "epoch": 1234567,
+        "lanDeg": 0,
+        "argumentOfPeriapsisDeg": 0,
+        "period": 59354275.65044482,
+        "state": {
+          "r": [
+            -242882433818.08517,
+            -53150043673.73597,
+            -1716736668.2772727
+          ],
+          "v": [
+            5183.409644754399,
+            -21399.801237653643,
+            -691.2096574001372
+          ]
+        },
+        "samples": []
+      }
+    }
+  ],
+  "vessel": {
+    "name": "Teste",
+    "parent": "Terra",
+    "gravParameter": 0,
+    "Radius": 0,
+    "atmosphere": false,
+    "atmosphereDepth": 0,
+    "sphereOfInfluence": 0,
+    "orbit": {
+      "semiMajorAxis": 6800000,
+      "eccentricity": 0.005,
+      "inclinationDeg": 28,
+      "meanAnomalyAtEpochRad": 0.3,
+      "epoch": 1234567,
+      "lanDeg": 0,
+      "argumentOfPeriapsisDeg": 0,
+      "period": 5580.515896021646,
+      "state": {
+        "r": [
+          6459297.424536015,
+          1782807.984605991,
+          947935.820256398
+        ],
+        "v": [
+          -2284.3312907431437,
+          6486.02787347419,
+          3448.682194345471
+        ]
+      },
+      "samples": []
+    }
+  }
+}

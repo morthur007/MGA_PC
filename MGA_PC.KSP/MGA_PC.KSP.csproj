@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AutomaticallyUseReferenceAssemblyPackages Condition="'$(FrameworkPathOverride)'!=''">false</AutomaticallyUseReferenceAssemblyPackages>
+    <KSP_ROOT Condition="'$(KSP_ROOT)'==''">$(KSP_DIR)</KSP_ROOT>
+    <Version>0.9.0-beta</Version>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
+    <InformationalVersion>0.9.0-beta</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>none</DebugType>
+    <Managed Condition="'$(KSP_ROOT)'!='' and '$(Managed)'==''">$(KSP_ROOT)/KSP_x64_Data/Managed</Managed>
+  </PropertyGroup>
+  <Target Name="ValidateGameReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(Managed)'==''" Text="Set KSP_DIR to the game root (-p:KSP_DIR=...) or supply KSP_ROOT or Managed." />
+    <Error Condition="!Exists('$(Managed)/Assembly-CSharp.dll')" Text="KSP managed assemblies not found in $(Managed). Check KSP_DIR or override Managed." />
+  </Target>
+  <ItemGroup>
+    <ProjectReference Include="../MGA_PC.Core/MGA_PC.Core.csproj"/>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UICommonModule" Condition="Exists('$(Managed)/UnityEngine.UICommonModule.dll')"><HintPath>$(Managed)/UnityEngine.UICommonModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(Managed)/UnityEngine.AnimationModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)/UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule"><HintPath>$(Managed)/UnityEngine.JSONSerializeModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Managed)/UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(FrameworkPathOverride)'==''" />
+  </ItemGroup>
+</Project>

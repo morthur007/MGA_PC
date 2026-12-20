@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MGA_PC.Cli", "MGA_PC.Cli\MGA_PC.Cli.csproj", "{C28808E5-9199-444F-88AC-2D4BC18F1DAC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MGA_PC.Core", "MGA_PC.Core\MGA_PC.Core.csproj", "{F9714FD4-B815-4D1C-9F67-F1E2FA91E3C8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MGA_PC.Tests", "MGA_PC.Tests\MGA_PC.Tests.csproj", "{5953ABD0-25C4-4731-A535-E0FF84F5F93D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C28808E5-9199-444F-88AC-2D4BC18F1DAC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C28808E5-9199-444F-88AC-2D4BC18F1DAC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C28808E5-9199-444F-88AC-2D4BC18F1DAC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C28808E5-9199-444F-88AC-2D4BC18F1DAC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F9714FD4-B815-4D1C-9F67-F1E2FA91E3C8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F9714FD4-B815-4D1C-9F67-F1E2FA91E3C8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F9714FD4-B815-4D1C-9F67-F1E2FA91E3C8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F9714FD4-B815-4D1C-9F67-F1E2FA91E3C8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5953ABD0-25C4-4731-A535-E0FF84F5F93D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5953ABD0-25C4-4731-A535-E0FF84F5F93D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5953ABD0-25C4-4731-A535-E0FF84F5F93D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5953ABD0-25C4-4731-A535-E0FF84F5F93D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
