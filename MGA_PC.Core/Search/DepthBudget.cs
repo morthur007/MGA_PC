@@ -29,10 +29,30 @@ namespace MGA_PC.Search
             return Energy(a,b) + Abs(incoming-desired) - turn*Min(incoming,desired)
                 - .15*Sqrt(2*b.Mu/b.Safe);
         }
+        // Alternate the original energy order with a short-transfer order.
+        // The log time ratio is dimensionless. Scale it by the local orbital
+        // speed so changing system units or size does not bias the ordering.
+        // Shared prefixes occupy one slot, and neither order is a hard cutoff.
+        static IEnumerable<Prefix> Diverse(List<Prefix> paths, Func<Prefix,double> score,
+            Func<Prefix,double> time, double reference, double speed)
+        {
+            var energy=paths.OrderBy(score).ToArray();
+            var quick=paths.OrderBy(x=>score(x)+speed*Log(time(x)/reference)).ToArray();
+            var seen=new HashSet<Prefix>();
+            for(int i=0;i<energy.Length;i++)
+            {
+                if(seen.Add(energy[i])) yield return energy[i];
+                if(seen.Add(quick[i])) yield return quick[i];
+            }
+        }
         public static List<BodySnapshot[]> Select(BodySnapshot from, BodySnapshot to,
             BodySnapshot[] via, int legs, int cap, double budget, SearchReport report,
             SearchPerf perf, CancellationToken token)
         {
+            double speed=Sqrt(from.CentralMu/from.Axis);
+            double MinLeg(BodySnapshot a, BodySnapshot b) =>
+                MgaProblem.MinTime(a,b,MgaProblem.TransferScale(a,b));
+            double reference=MinLeg(from,to);
             var groups=new List<Prefix>[legs];
             var beam=new List<Prefix>{new Prefix{Path=new[]{from}}};
             int width=Max(64,Min(512,cap)*2);
@@ -40,7 +60,8 @@ namespace MGA_PC.Search
             for(int depth=0;depth<legs;depth++)
             {
                 token.ThrowIfCancellationRequested();
-                groups[depth]=beam.OrderBy(x=>x.Cost+Energy(x.Last,to)+Energy(to,x.Last)).ToList();
+                groups[depth]=Diverse(beam,x=>x.Cost+Energy(x.Last,to)+Energy(to,x.Last),
+                    x=>x.Lower+MinLeg(x.Last,to),reference,speed).ToList();
                 if(depth+1==legs) break;
                 var expanded=new List<Prefix>();
                 foreach(var x in beam)
@@ -49,7 +70,7 @@ namespace MGA_PC.Search
                     foreach(var b in available)
                     {
                         if(b.Name==x.Last.Name) continue;
-                        double lower=x.Lower+MgaProblem.MinTime(x.Last,b,MgaProblem.TransferScale(x.Last,b));
+                        double lower=x.Lower+MinLeg(x.Last,b);
                         var path=new BodySnapshot[x.Path.Length+1];
                         Array.Copy(x.Path,path,x.Path.Length);
                         path[path.Length-1]=b;
@@ -57,7 +78,10 @@ namespace MGA_PC.Search
                     }
                 }
                 if(expanded.Count>width) report.Truncated=true;
-                beam=expanded.OrderBy(x=>x.Lower>budget).ThenBy(x=>x.Cost).Take(width).ToList();
+                beam=expanded.Count>width
+                    ? Diverse(expanded,x=>x.Cost,x=>x.Lower,reference,speed)
+                        .OrderBy(x=>x.Lower>budget).Take(width).ToList()
+                    : expanded.OrderBy(x=>x.Lower>budget).ThenBy(x=>x.Cost).ToList();
             }
             var pending=new List<BodySnapshot[]>();
             var cursor=new int[legs];
@@ -77,7 +101,7 @@ namespace MGA_PC.Search
                         var x=g[cursor[depth]++];
                         var path=x.Path.Concat(new[]{to}).ToArray();
                         report.Tried++;
-                        if(x.Lower+MgaProblem.MinTime(x.Last,to,MgaProblem.TransferScale(x.Last,to))>budget)
+                        if(x.Lower+MinLeg(x.Last,to)>budget)
                         {
                             perf.Pruned++;
                             perf.Finished++;
