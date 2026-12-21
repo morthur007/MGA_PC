@@ -24,6 +24,17 @@ namespace MGA_PC.KSP
         public FlightPlan tracked;
         public EjectionPlan aligned;
         public SavedStep[] steps;
+
+        // Identical encounter times need not imply the same arrival orbit.
+        internal static bool SameRoute(FlightPlan a, FlightPlan b) =>
+            a?.departure?.epochs != null && b?.departure?.epochs != null &&
+            a.departure.sequence != null && b.departure.sequence != null &&
+            a.captureMode == b.captureMode && a.selectedMoon == b.selectedMoon &&
+            a.captureApo == b.captureApo && a.parkingRadius == b.parkingRadius &&
+            a.encounters?.LastOrDefault()?.pe == b.encounters?.LastOrDefault()?.pe &&
+            a.nodes?.Any(n => n.kind == "Capture") == b.nodes?.Any(n => n.kind == "Capture") &&
+            a.departure.epochs.SequenceEqual(b.departure.epochs) &&
+            a.departure.sequence.SequenceEqual(b.departure.sequence);
     }
     [Serializable]
     internal sealed class SavedStep
@@ -84,6 +95,18 @@ namespace MGA_PC.KSP
 
     internal sealed partial class NodeChain
     {
+        // Map deletion bypasses BeforeClear. Keep a missing chain recoverable
+        // for TCM until a new search replaces the unflown preview.
+        internal bool ReleaseDeletedPreview(double now)
+        {
+            if (source == null || Aligned == null || !(Aligned.ut > now) || Busy ||
+                ship == null || ship != FlightGlobals.ActiveVessel ||
+                ship.patchedConicSolver?.maneuverNodes?.Count != 0)
+                return false;
+            Stop();
+            return true;
+        }
+
         public void Snapshot(FlightMemory memory, double now)
         {
             if (source == null || scheduled == null)

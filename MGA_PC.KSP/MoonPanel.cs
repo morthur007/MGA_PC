@@ -14,8 +14,11 @@ namespace MGA_PC.KSP
         {
             Ux("ui_apply_failed", "route=" + Search.RefitFailure.RouteOf(plan) + " reason=moon_guard");
             Debug.LogWarning("[MGA_PC] Freio lunar interrompido • " + reason);
+            var failedPlan = plan;
+            int ticket = generation;
             queue.Enqueue(() =>
             {
+                if (ticket != generation || failedPlan != plan) return;
                 moonBlock = MgaLoc.T("Freio interrompido • ") + MgaLoc.Detail(reason);
                 if (MgaLoc.Secondary(reason))
                     Ux("ui_apply_blocked_moon");

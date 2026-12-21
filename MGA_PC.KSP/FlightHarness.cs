@@ -210,6 +210,9 @@ namespace MGA_PC.KSP
                 throw new InvalidOperationException("Aguarde a nave ativa");
             ResetActions();
             nodes.BeforeClear();
+            if (nodes.Tracked == null) review = false;
+            moonBlock = "";
+            failure = false;
             foreach (var node in Ship.patchedConicSolver.maneuverNodes.ToArray())
                 if (node != null && Ship.patchedConicSolver.maneuverNodes.Contains(node))
                     node.RemoveSelf();
@@ -332,7 +335,9 @@ namespace MGA_PC.KSP
                 }
                 if (capture == 3 || capture==1)
                 {
-                    var r=Search.PeriapsisSafety.CircularRadius(task.To,task.Margin,string.IsNullOrWhiteSpace(parkingKm)?0:Num(parkingKm),capture==3,out _);
+                    double km = string.IsNullOrWhiteSpace(parkingKm) ? 0 : Num(parkingKm);
+                    var r=Search.PeriapsisSafety.CircularRadius(task.To,task.Margin,km,capture==3,out bool clamped);
+                    Debug.Log(FormattableString.Invariant($"[MGA_PC][ARRIVAL] target={task.To.Name} high={capture==3} requestedKm={km:R} radiusM={r:R} clamped={clamped} lunar={task.PreviewMoon}"));
                     if(capture==3) task.Apo=task.Parking=r;
                     else task.FixedCircle=r;
                 }
@@ -356,7 +361,7 @@ namespace MGA_PC.KSP
                     {
                         Event.current.Use();
                         var current = job;
-                        queue.Enqueue(() => Launch(current, x + 64 * y));
+                        queue.Enqueue(() => { if (job == current && grid) Launch(current, x + 64 * y); });
                     }
                 }
                 Label(hover);
@@ -368,9 +373,11 @@ namespace MGA_PC.KSP
                 return;
             lastClick = Time.realtimeSinceStartup;
             searchAt = lastClick;
+            if (!tracking && nodes.ReleaseDeletedPreview(Planetarium.GetUniversalTime()))
+                review = false;
             pendingJob = request;
             Ux("ui_search_start");
-            notice = moonBlock = "";
+            notice = moonBlock = refit = "";
             failure = false;
             searched = false;
             InvalidateCards();

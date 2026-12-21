@@ -83,6 +83,10 @@ namespace MGA_PC.KSP
         MgaProblem Direct() => new MgaProblem(new[] { From, To }, Budget, altitudeMeters: new[] { Height(From), Height(To) }, capture: Capture, vessel: Vessel, apoapsis: Apo, t0: Start, launchWindow: Width);
         internal void Run(CancellationToken token, int cell = -1)
         {
+            // Only the current run may occupy the three lunar evaluation slots.
+            Results.Clear();
+            Found = 0;
+            Message = null;
             Perf = new SearchPerf();
             var started=SearchPerf.Now;
             try { Execute(token,cell); }
@@ -101,7 +105,6 @@ namespace MGA_PC.KSP
                 {
                     var p = Direct();
                     var tr = TrajectoryRefiner.Refine(p, new[] { Map.Departure[cell % Map.Size], Map.Duration[cell / Map.Size] }, catalog: Catalog, token: token, windowSeconds: 3600);
-                    Results.Clear();
                     if (tr.Status == SolverStatus.Success)
                         Add(p.Bodies, tr);
                     Polish(token);

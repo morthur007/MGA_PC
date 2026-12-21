@@ -94,12 +94,14 @@ namespace MGA_PC.KSP
             if (work != null)
                 work.Cancel();
             grid = false;
+            pendingMap = null;
             job = null;
             plan = null;
             cachedResults = null;
             summaries = null;
             selected = 0;
-            notice = moonBlock = "";
+            autoSelect = focusBest = false;
+            notice = moonBlock = refit = "";
             failure = searched = false;
             ResetActions();
             InvalidateCards();

@@ -53,7 +53,12 @@ namespace MGA_PC.KSP
             var current = plan;
             var existing = v.patchedConicSolver.maneuverNodes.ToArray();
             if (Flow.LogApply(all, adjust, replacePlan == plan))
+            {
                 Ux("ui_apply_clicked", "nodes=" + plan.nodes.Length);
+                var last = plan.encounters?.LastOrDefault();
+                if (last != null)
+                    Debug.Log(FormattableString.Invariant($"[MGA_PC][ARRIVAL] apply={last.body} peM={last.pe:R} apoM={plan.captureApo:R} parkingM={plan.parkingRadius:R} options={plan.brakeOptions?.Length ?? 0} selected={plan.selectedMoon ?? "-"} live={existing.Length}"));
+            }
             if (current.Brake != null && current.encounters.Length + 1 > Math.Min(6, (int)GameSettings.CONIC_PATCH_LIMIT))
             {
                 MoonFailure(MgaLoc.T("Aumente o limite de encontros ou use captura direta."));
@@ -435,8 +440,7 @@ namespace MGA_PC.KSP
                 plan = cachedResults[selected];
                 if (m.tracked?.departure?.epochs != null)
                     for (int i = 0; i < cachedResults.Length; i++)
-                        if (cachedResults[i]?.departure?.epochs != null && cachedResults[i].departure.epochs.SequenceEqual(m.tracked.departure.epochs) &&
-                           cachedResults[i].departure.sequence.SequenceEqual(m.tracked.departure.sequence) && cachedResults[i].captureMode == m.tracked.captureMode && cachedResults[i].selectedMoon == m.tracked.selectedMoon)
+                        if (FlightMemory.SameRoute(cachedResults[i], m.tracked))
                             m.tracked = cachedResults[i];
             }
             if (m.tracked?.departure?.epochs != null && m.tracked.departure.epochs.Length > 0 &&
