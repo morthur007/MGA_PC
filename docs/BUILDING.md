@@ -35,7 +35,7 @@ An explicit `KSP_ROOT` takes precedence over `KSP_DIR`. Clear conflicting enviro
 
 ## Package a release
 
-Tag the reviewed release commit `v0.9.0.1-beta`. Both feeds in `release/` point to `morthur007/MGA_PC`. Keep KSP-AVC `VERSION` numeric with integer `MAJOR`, `MINOR`, `PATCH` and `BUILD` (0.9.0.1). Keep `ALLOW_PRE_RELEASE` true. The beta suffix belongs in the tag, informational version and archive names.
+Tag the reviewed release commit `v0.9.1-beta`. Both feeds in `release/` point to `morthur007/MGA_PC`. Keep KSP-AVC `VERSION` numeric with integer `MAJOR`, `MINOR`, `PATCH` and `BUILD` (0.9.1.0). Keep `ALLOW_PRE_RELEASE` true. The beta suffix belongs in the tag, informational version and archive names.
 
 Check URLs, commit reviewed changes and run the packager with a clean tree. Set both game paths in the environment. Remove any inherited Managed override so each build resolves its own game assemblies.
 
@@ -46,4 +46,4 @@ python3 release/package.py
 
 The script needs Python 3 and Git. It builds with warnings as errors, checks the extracted release contents and validates the source checkout. By default it writes ZIPs beside the checkout. Set `MGA_RELEASE_OUT` to use a separate output directory. The source archive includes Git history. Review commit identities, deleted files and sample recordings before distribution.
 
-Publish both plugin archives and the source together. Submit only `MGA_PC-0.9.0.1-beta-KSP1.12.5.zip` to SpaceDock and NetKAN. If both builds share one GitHub release, require an exact Classic asset filter so CKAN cannot select the Retooled or source archive. Verify both feed URLs against the public repository.
+Publish both plugin archives and the source together. Submit only `MGA_PC-0.9.1-beta-KSP1.12.5.zip` to SpaceDock and NetKAN. If both builds share one GitHub release, require an exact Classic asset filter so CKAN cannot select the Retooled or source archive. Verify both feed URLs against the public repository.
