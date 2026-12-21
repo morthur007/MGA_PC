@@ -6,9 +6,9 @@ Confirm the game build and check KSP.log for assembly errors. Move any old MGA_P
 
 ## No route or unexpected cost
 
-Start with a direct route between bodies orbiting the same parent. Check the departure orbit, safety margin and arrival objective. Try Automatic timing or a wider window. A high circular estimate includes the transfer after capture. An elliptical estimate stops at capture. See [Architecture](https://github.com/morthur007/MGA_PC/blob/v0.9.0-beta/docs/ARCHITECTURE.md) for the comparison.
+Start with a direct route between bodies orbiting the same parent. Check the departure orbit, safety margin and arrival objective. Try Automatic timing or a wider window. A high circular estimate includes the transfer after capture. An elliptical estimate stops at capture. See [Architecture](https://github.com/morthur007/MGA_PC/blob/v0.9.0.1-beta/docs/ARCHITECTURE.md) for the comparison.
 
-In KSP.log, find the matching `[MGA_PC][PERF]` line. Check cancellation and error flags before reading `byDepth`. For example, `1/5/16/16` means one direct sequence and five, sixteen and sixteen sequences at depths one through three completed their first candidate pool. See the [field reference](https://github.com/morthur007/MGA_PC/blob/v0.9.0-beta/docs/PERFORMANCE.md).
+In KSP.log, find the matching `[MGA_PC][PERF]` line. Check cancellation and error flags before reading `byDepth`. For example, `1/5/16/16` means one direct sequence and five, sixteen and sixteen sequences at depths one through three completed their first candidate pool. See the [field reference](https://github.com/morthur007/MGA_PC/blob/v0.9.0.1-beta/docs/PERFORMANCE.md).
 
 ## Applying a route stops
 
