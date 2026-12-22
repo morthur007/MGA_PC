@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.9.2-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2-beta) - 2026-12-21
+
+### Fixed
+- **Generic on-rails warp selection (`FlightSession.cs`, `WarpSession.cs`, `Workbench.cs`, `MgaLoc.cs`):** replaced the hardcoded `5×` check with dynamic selection of the lowest finite non-physics warp rate above `1×` (supporting Stock/OPM `5×`, RSS `10×`, and custom warp packs). Preserves safety checks, waits for two consecutive stable `packed=True` observations, guards imminent maneuvers (`max(120 s, 10 s × warpRate)`), restores `1×` afterward unless keep-warp is enabled, and updates UI labels/logs dynamically.
+- **Cross-frame drift guard (`NodeChain.cs`, `FlightView.cs`, `LiveAdjustment.cs`):** preserved synchronous node insertion while verifying upstream trajectory stability between frames/nodes (1 mm departure position, `1e-6 m/s` departure velocity, 10 cm upstream periapsis/position, `1e-5 m/s` upstream velocity, 1 ms boundary timing, patch count, and node ownership). Stops cleanly and retains verified nodes instead of applying downstream maneuvers onto a drifted orbit.
+- **Relative-time SOI crossing iteration (`CourseCorrection.cs`):** iterated Newton steps on elapsed arc time (`dt = crossingUT - epoch`) rather than absolute `UT`, fixing stalls caused by `double` timestamp precision at long mission epochs (e.g., RSS Earth return around `81.9M s`, where `10/40 → 40/40` nearby states converged within `0.1 mm`). Separated parent SOI-escape errors from secondary-body crossing errors, and stopped `NodeChain.Tick()` from reporting missing future encounters after an earlier aborted insertion.
+- **Two-burn circular arrival (`MoonBrake`, `FlightPlan`, `LunarFlight`):** circular arrival objectives with `Pe_arrival < r_park` (hyperbolic, bound `Ap > r_park`, or bound `Ap < r_park`) or `Pe_arrival > r_park` now compute and schedule both the capture/apsis-setting burn and the final circularization burn (`UT2 = UT1 + π√(a_t³/μ)`), recalculate the final impulse from KSP's actual transfer patch, screen secondary moon encounters during the transfer, report interrupted transfers clearly, and verify final eccentricity `<= 1e-8` and radius within `max(0.1 m, 1e-9 × r_park)`.
+
+### Improved
+- **Generalized lunar-braking eligibility (`LunarPolicy.cs`):** supplemented the fixed mass-ratio filter (`μ_m / μ_p > 1e-4`) with a physics-based gravitational-leverage check (`Δv_turn >= max(100 m/s, 0.05 × v_orb)` at safe lunar periapsis with `SOI > 2 × pe`). Unlocks Ganymede and Callisto in RSS while keeping Stock Jool (`Laythe, Vall, Tylo`), OPM Jool (`Laythe, Vall, Tylo`), and OPM Plock (`Karen`) unchanged.
+- **Read-only dump consistency (`FlightDump.cs`):** added `packed`, warp mode/index/multiplier, frame/physics time, `flightPlan.generationId`, `lastRebuild.orbit`, and live-vs-rebuild `ΔSMA`/`Δe`/phase drift fields to `02-plan.json` without triggering extra `UpdateFlightPlan()` calls.
+
+### Verification
+- `205/205` unit tests passing (`+14` regression tests covering RSS warp/escape/lunar eligibility and 2-burn circularization), `314` localization pairs / `298` UI references, `0 B` Stage 1 allocation, `-warnaserror` clean on both Classic 1.12.5 and Retooled 1.13.0, zero `netstandard` references.
+- In-game validated on RSS (auto `10×`, multi-flyby chains, lunar braking, circularization, and Earth-return trajectories), OPM, and Stock.
+
 ## [0.9.1-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.1-beta) - 2026-12-21
 
 ### Fixed

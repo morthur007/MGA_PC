@@ -2,7 +2,7 @@
 
 **Plan gravity assists and build maneuver nodes in Kerbal Space Program.**
 
-![Beta version](https://img.shields.io/badge/version-0.9.1--beta-167f99)
+![Beta version](https://img.shields.io/badge/version-0.9.2--beta-167f99)
 ![Classic compatibility](https://img.shields.io/badge/KSP-1.12.5-345069)
 ![Retooled compatibility](https://img.shields.io/badge/Retooled-1.13.0-345069)
 [![License](https://img.shields.io/badge/license-MPL--2.0-497e63)](LICENSE)
@@ -35,12 +35,12 @@ MGA_PC searches for multi-gravity-assist trajectories from your vessel’s orbit
 
 ## Compatibility and downloads
 
-Choose **one** archive from [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) for [v0.9.1-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.1-beta). Both builds use the same plugin folder.
+Choose **one** archive from [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) for [v0.9.2-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2-beta). Both builds use the same plugin folder.
 
 | Game | Archive | Distribution |
 |---|---|---|
-| KSP 1.12.5 Classic | `MGA_PC-0.9.1-beta-KSP1.12.5.zip` | Primary SpaceDock and CKAN target |
-| KSP1 Retooled 1.13.0 | `MGA_PC-0.9.1-beta-Retooled1.13.0.zip` | Separate manual download |
+| KSP 1.12.5 Classic | `MGA_PC-0.9.2-beta-KSP1.12.5.zip` | Primary SpaceDock and CKAN target |
+| KSP1 Retooled 1.13.0 | `MGA_PC-0.9.2-beta-Retooled1.13.0.zip` | Separate manual download |
 
 **Never mix the DLLs.** Stock and OPM have flight recordings from Retooled. Other Kopernicus packs depend on the orbital and terrain data they provide. Use KSP’s patched conics. Principia trajectories are unsupported.
 
@@ -87,8 +87,8 @@ dotnet test -c Release
 dotnet build MGA_PC.KSP -c Release -t:Rebuild -p:KSP_DIR="$GAME_ROOT"
 ```
 
-The solution runs without game DLLs. The plugin build needs your matching installation. See [Building](https://github.com/morthur007/MGA_PC/blob/v0.9.1-beta/docs/BUILDING.md), [Architecture](https://github.com/morthur007/MGA_PC/blob/v0.9.1-beta/docs/ARCHITECTURE.md) and [Performance](https://github.com/morthur007/MGA_PC/blob/v0.9.1-beta/docs/PERFORMANCE.md).
+The solution runs without game DLLs. The plugin build needs your matching installation. See [Building](https://github.com/morthur007/MGA_PC/blob/v0.9.2-beta/docs/BUILDING.md), [Architecture](https://github.com/morthur007/MGA_PC/blob/v0.9.2-beta/docs/ARCHITECTURE.md) and [Performance](https://github.com/morthur007/MGA_PC/blob/v0.9.2-beta/docs/PERFORMANCE.md).
 
 ## License and source
 
-MGA_PC is released under the [Mozilla Public License 2.0](LICENSE). Matching source is distributed as `MGA_PC-0.9.1-beta-source.zip`. See [third-party notices](THIRD_PARTY_NOTICES.md), the [changelog](CHANGELOG.md) and [contribution guide](https://github.com/morthur007/MGA_PC/blob/v0.9.1-beta/CONTRIBUTING.md). Use [GitHub Issues](https://github.com/morthur007/MGA_PC/issues) to report problems.
+MGA_PC is released under the [Mozilla Public License 2.0](LICENSE). Matching source is distributed as `MGA_PC-0.9.2-beta-source.zip`. See [third-party notices](THIRD_PARTY_NOTICES.md), the [changelog](CHANGELOG.md) and [contribution guide](https://github.com/morthur007/MGA_PC/blob/v0.9.2-beta/CONTRIBUTING.md). Use [GitHub Issues](https://github.com/morthur007/MGA_PC/issues) to report problems.
