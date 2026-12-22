@@ -20,6 +20,8 @@ namespace MGA_PC.KSP
                 return;
             }
             // Preserve the itinerary after departure, without retaining deleted handles.
+            verified = null;
+            rebuildOrbit = null;
             chain = All = false;
             owned.Clear();
             components.Clear();
@@ -194,18 +196,18 @@ namespace MGA_PC.KSP
                             Set("MoonAim", adjusted.ut, parentPatch, EjectionPlan.Read(adjusted.burn), EjectionPlan.Read(aimNode.burn));
                             entries.Single(e => e.step.kind == "MoonAim").step.closedLoopCorrectionDv = adjusted.closedLoopCorrectionDv;
                         }
-                        if (!brake.Ballistic && brake.PeUT > now + 30)
+                        if (plan.nodes.Any(n => n.kind == "Capture") && brake.PeUT > now + 30)
                         {
-                            var original = plan.nodes.Last();
+                            var original = plan.nodes.Single(n => n.kind == "Capture");
                             var returned = LunarFlight.Return(brake, solver.flightPlan);
-                            var corrected = LunarFlight.Capture(brake, returned, original);
+                            var corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius);
                             var oldCapture = entries.FirstOrDefault(e => e.step.kind == "Capture");
                             if (oldCapture.node != null && Math.Abs(oldCapture.node.UT - corrected.ut) >= .001)
                                 throw new InvalidOperationException("Captura mudou de horário. Remova o nó de captura e recalcule.");
                             Set("Capture", corrected.ut, returned, EjectionPlan.Read(corrected.burn), EjectionPlan.Read(original.burn));
                             entries.Single(e => e.step.kind == "Capture").step.closedLoopCorrectionDv = corrected.closedLoopCorrectionDv;
                         }
-                        LunarFlight.Verify(brake, solver.flightPlan);
+                        if (plan.CircleRadius <= 0) LunarFlight.Verify(brake, solver.flightPlan);
                         break;
                     }
                     var nominal = plan.nodes.SingleOrDefault(n => (n.kind == "Capture" || n.kind == "Flyby") && Math.Abs(n.ut - encounterUT) < .001);
@@ -234,7 +236,9 @@ namespace MGA_PC.KSP
                     if (approach.PeR < body.Radius + (body.atmosphere ? body.atmosphereDepth : 0))
                         throw new InvalidOperationException("Aproximação insegura em " + entry.body);
                     var outbound = plan.boundaries.SingleOrDefault(b => b.leg == leg + 1 && b.side == "exit");
-                    var impulse = LiveTarget.EncounterBurn(state, body.gravParameter, entry, outbound, nominal);
+                    var impulse = nominal.kind == "Capture" && plan.CircleRadius > 0 ?
+                        Search.MoonBrake.Capture(state, body.gravParameter, plan.CircleRadius) :
+                        LiveTarget.EncounterBurn(state, body.gravParameter, entry, outbound, nominal);
                     if (nextOnly && nominal.kind == "Flyby" && outbound != null)
                     {
                         var moonPatch = solver.flightPlan.FirstOrDefault(o => o != null && o.referenceBody != null &&
@@ -255,6 +259,20 @@ namespace MGA_PC.KSP
                     if (nextOnly)
                         break;
                 }
+                var circle = plan.nodes.FirstOrDefault(n => n.kind == "Circularize");
+                if (circle != null && !nextOnly && circle.ut > now + 30)
+                {
+                    var first = entries.FirstOrDefault(e => e.step.kind == "Capture").node;
+                    double t = first?.UT ?? plan.Brake?.PeUT ?? plan.departure.epochs.Last();
+                    var arc = first?.nextPatch ?? At(circle.body, circle.ut);
+                    var corrected = LunarFlight.Circularize(plan, circle, arc, t);
+                    var old = entries.FirstOrDefault(e => e.step.kind == circle.kind).node;
+                    if (old != null && Math.Abs(old.UT - corrected.ut) >= .001)
+                        throw new InvalidOperationException(MgaLoc.T("Circularização mudou de horário. Remova o nó e recalcule."));
+                    Set(circle.kind, corrected.ut, arc, EjectionPlan.Read(corrected.burn), EjectionPlan.Read(circle.burn));
+                    var issue = LunarFlight.CircleIssue(entries.Single(e => e.step.kind == circle.kind).node.nextPatch,plan.CircleRadius);
+                    if (issue != null) throw new InvalidOperationException(issue);
+                }
             }
             catch
             {
@@ -274,6 +292,9 @@ namespace MGA_PC.KSP
                 owned.Add(item.node);
                 components.Add(item.node.DeltaV);
             }
+            verified = null;
+            Drifted = false;
+            RecordRebuild();
             scheduled = ordered.Select(e => e.step).ToArray();
             next = count = owned.Count;
             chain = false;

@@ -29,7 +29,19 @@ namespace MGA_PC.Search
     }
     public static class LunarPolicy
     {
-        public static bool Massive(BodySnapshot moon) => moon.Mu > 1e-4 * moon.CentralMu && moon.Soi > 2 * moon.Safe && 2 * moon.Mu / moon.Safe > .025 * moon.CentralMu / moon.Axis;
+        public static bool Massive(BodySnapshot moon)
+        {
+            double orbitalSq = moon.CentralMu / moon.Axis;
+            if (!(orbitalSq > 0 && moon.Soi > 2 * moon.Safe && 2 * moon.Mu / moon.Safe > .025 * orbitalSq))
+                return false;
+            if (moon.Mu > 1e-4 * moon.CentralMu)
+                return true;
+            // For low mass fractions, screen at a representative v-infinity
+            // of one orbital speed. This turn is not a prediction of savings.
+            double pe = PeriapsisSafety.ComputeSafePeriapsisRadius(moon, true);
+            double turn = 2 * Sqrt(orbitalSq) / (1 + pe * orbitalSq / moon.Mu);
+            return moon.Soi > 2 * pe && turn >= Max(100, .05 * Sqrt(orbitalSq)); // m/s
+        }
         static StateVector Go(StateVector s, double mu, double dt)
         {
             if (KeplerPropagator.Propagate(s, mu, dt, out var y) != SolverStatus.Success)

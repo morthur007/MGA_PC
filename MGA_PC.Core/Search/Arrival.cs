@@ -7,6 +7,18 @@ namespace MGA_PC.Search
         // Apsidal transfer from a bound ellipse (p,a) to the circle r.
         // Use whichever apsis costs less. All three radii must be safe.
         static double V(double mu, double x, double y) => Sqrt(2*mu*y/(x*(x+y)));
+        // Price the actual departure from the first periapsis. A bound
+        // incoming orbit may require raising, rather than lowering, its Ap.
+        public static double ViaPe(double mu, double p, double a, double r) =>
+            Abs(V(mu,p,r)-V(mu,p,a)) + Abs(Sqrt(mu/r)-V(mu,r,p));
+        public static double HalfPeriod(double mu, double p, double r)
+        {
+            double a = (p+r)*.5;
+            return PI*a*Sqrt(a/mu);
+        }
+        public static Vec3d CircularBurn(StateVector s, double mu) =>
+            Sqrt(mu/s.R.Norm)*s.R.Cross(s.V).Cross(s.R).Normalized()-s.V;
+
         public static double Remaining(double mu, double p, double a, double r)
         {
             if (!(mu>0 && p>0 && a>=p && r>0)) throw new System.ArgumentOutOfRangeException();

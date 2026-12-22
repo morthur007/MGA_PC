@@ -46,7 +46,7 @@ namespace MGA_PC.KSP
         }
         public static string ParkLabel(string moon) =>
             string.Format(Inv,MgaLoc.T("Estacionar na altitude orbital de {0} • nova busca"),moon);
-        public static string Kind(string k) => k == "MoonAim" ? MgaLoc.T("Mira lunar") : k == "Ejection" ? MgaLoc.T("Ejeção") : k == "Capture" ? MgaLoc.T("Captura") : k == "DSM" ? MgaLoc.T("Manobra em trânsito") : k == "TCM" ? MgaLoc.T("Correção") : k;
+        public static string Kind(string k) => k == "Circularize" ? MgaLoc.T("Circularização") : k == "MoonAim" ? MgaLoc.T("Mira lunar") : k == "Ejection" ? MgaLoc.T("Ejeção") : k == "Capture" ? MgaLoc.T("Captura") : k == "DSM" ? MgaLoc.T("Manobra em trânsito") : k == "TCM" ? MgaLoc.T("Correção") : k;
     }
 
     // Read the first SOI crossing of a proposed coast. No maneuver is created.
@@ -95,11 +95,13 @@ namespace MGA_PC.KSP
                 Seconds = (p.departure.epochs?.LastOrDefault() ?? p.departure.ut) - p.departure.ut;
                 if (p.Brake != null)
                     Seconds = p.Brake.PeUT - p.departure.ut;
-                Capture = p.ParkingCost(p.Brake);
-                if (p.Brake != null && p.captureApo <= 0)
+                bool complete = p.nodes.Any(n => n.kind == "Circularize");
+                if (complete) Seconds = p.nodes.Last().ut - p.departure.ut;
+                Capture = complete ? 0 : p.ParkingCost(p.Brake);
+                if (!complete && p.Brake != null && p.captureApo <= 0 && p.CircleRadius == 0)
                     Capture += p.Brake.PostCaptureCircularizationDv;
                 foreach (var n in p.nodes)
-                    if (n.kind == "Capture" || n.kind == "MoonAim")
+                    if (n.kind == "Capture" || n.kind == "MoonAim" || n.kind == "Circularize")
                         Capture += EjectionPlan.Read(n.burn).Norm;
                     else
                         Outbound += EjectionPlan.Read(n.burn).Norm;

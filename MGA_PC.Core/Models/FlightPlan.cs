@@ -36,7 +36,7 @@ namespace MGA_PC
             copy.directCapture = directCapture?.Length == 1 ? directCapture : new[] { nodes.Single(n => n.kind == "Capture") };
             copy.captureMode = string.IsNullOrEmpty(moon) ? Search.CaptureAssistMode.Disabled : Search.CaptureAssistMode.SingleMoon;
             copy.selectedMoon = moon;
-            var list = nodes.Where(n => n.kind != "Capture" && n.kind != "MoonAim").ToList();
+            var list = nodes.Where(n => n.kind != "Capture" && n.kind != "MoonAim" && n.kind != "Circularize").ToList();
             if (copy.captureMode == Search.CaptureAssistMode.Disabled)
                 list.Add(copy.directCapture[0]);
             else
@@ -48,6 +48,8 @@ namespace MGA_PC
                 if (!m.Ballistic)
                     list.Add(new FlightNode { kind = "Capture", body = m.Planet, ut = m.PeUT, burn = m.Burn });
             }
+            if (copy.CircleRadius > 0)
+                copy.ScheduleParking(list);
             copy.nodes = list.ToArray();
             copy.departure = departure.Copy();
             copy.departure.total = copy.nodes.Sum(n => EjectionPlan.Read(n.burn).Norm);
@@ -55,8 +57,40 @@ namespace MGA_PC
         }
         public double[] altitudes, seed;
         public double captureApo, parkingRadius, arrivalMu;
+        // Low circular stores its requested radius in the direct encounter.
+        // Legacy plans without a stored GM are completed on selected refit.
+        public double CircleRadius => arrivalMu <= 0 ? 0 : parkingRadius > 0 ? parkingRadius :
+            captureApo <= 0 && Brake != null ? encounters.Last().pe : 0;
+
+        void ScheduleParking(List<FlightNode> list)
+        {
+            var b = Brake;
+            var e = encounters.Last();
+            double ut = b?.PeUT ?? directCapture[0].ut;
+            var start = new StateVector(EjectionPlan.Read(b?.ReturnR ?? e.position),
+                                        EjectionPlan.Read(b?.ReturnV ?? e.velocity));
+            if (KeplerPropagator.Propagate(start, arrivalMu, ut - (b?.ExitUT ?? e.ut), out var at) != SolverStatus.Success)
+                throw new ArithmeticException("Parking approach");
+            double p = b?.Pe ?? e.pe, r = CircleRadius;
+            if (!(p > 0 && r > 0 && MathCompat.IsFinite(p+r+arrivalMu)))
+                throw new ArithmeticException("Parking radius");
+            // When the arrival Pe is above the requested low circle, this
+            // burn becomes the transfer's apoapsis and the final burn is retrograde.
+            var tangent = at.R.Cross(at.V).Cross(at.R).Normalized();
+            if (b != null)
+            {
+                list.RemoveAll(n => n.kind == "Capture");
+                var dv = Search.MoonBrake.Capture(at, arrivalMu, r);
+                if (dv.Norm > 1e-8)
+                    list.Add(new FlightNode { kind="Capture", body=e.body, ut=ut, burn=V(dv) });
+            }
+            double change = Sqrt(arrivalMu/r) - Sqrt(2*arrivalMu*p/(r*(p+r)));
+            if (Abs(change) > 1e-8)
+                list.Add(new FlightNode { kind="Circularize", body=e.body,
+                    ut=ut+Search.Arrival.HalfPeriod(arrivalMu,p,r), burn=V(-change*tangent) });
+        }
         public double ParkingCost(Search.BrakePlan via = null) => parkingRadius <= 0 ? 0 :
-            Search.Arrival.Remaining(arrivalMu, via?.Pe ?? encounters.Last().pe, via?.Ap ?? captureApo, parkingRadius);
+            Search.Arrival.ViaPe(arrivalMu, via?.Pe ?? encounters.Last().pe, via?.Ap ?? captureApo, parkingRadius);
         public double ArrivalSaving(Search.BrakePlan via) => captureApo <= 0 ? via.CircularSaving :
             EjectionPlan.Read((directCapture?.FirstOrDefault() ?? nodes.Last(n => n.kind == "Capture")).burn).Norm
             + ParkingCost() - via.MoonAssistedEllipticalCaptureDv - ParkingCost(via);

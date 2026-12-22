@@ -7,6 +7,43 @@ using UnityEngine;
 using static MGA_PC.KSP.Json;
 namespace MGA_PC.KSP
 {
+    internal sealed partial class NodeChain
+    {
+        long generationId;
+        double rebuiltAxis, rebuiltE, rebuiltUT;
+        Vec3d rebuiltPosition;
+        partial void RecordRebuild()
+        {
+            ++generationId;
+            rebuildOrbit = null;
+            try
+            {
+                var o = ship.orbit;
+                double t = Planetarium.GetUniversalTime();
+                rebuiltAxis = o.semiMajorAxis;
+                rebuiltE = o.eccentricity;
+                rebuiltUT = Aligned != null && Aligned.ut > t ? Aligned.ut : t;
+                rebuiltPosition = KspOrbitAdapter.At(o, rebuiltUT).R;
+                rebuildOrbit = Obj("ut", Number(t), "frameId", Number(Time.frameCount),
+                    "packed", ship.packed ? "true" : "false", "orbit", FlightExport.OrbitData(o, t, false));
+            }
+            catch (Exception e) { Debug.LogWarning("[MGA_PC] rebuild snapshot: " + e.Message); }
+        }
+
+        internal string GenerationInfo(Vessel v)
+        {
+            if (ship != v || rebuildOrbit == null) return "null";
+            var o = v.orbit;
+            var live = KspOrbitAdapter.At(o, rebuiltUT);
+            var normal = live.R.Cross(live.V).Normalized();
+            var angle = Math.Atan2(normal.Dot(rebuiltPosition.Cross(live.R)), rebuiltPosition.Dot(live.R));
+            return Obj("generationId", Number(generationId), "lastRebuild", rebuildOrbit,
+                "deltaSmaM", Number(o.semiMajorAxis - rebuiltAxis), "deltaE", Number(o.eccentricity - rebuiltE),
+                "comparisonUT", Number(rebuiltUT), "phaseRad", Number(angle),
+                "phaseM", Number(angle * live.R.Norm), "drM", Number((live.R - rebuiltPosition).Norm));
+        }
+    }
+
     internal static class FlightDump
     {
         static string V(Vector3d v) => Vector(new Vec3d(v.x, v.y, v.z));
@@ -75,7 +112,12 @@ namespace MGA_PC.KSP
                 tcm = chain.CorrectionRequested;
             string flags = Obj("tcmThresholdMps", Number(chain.Threshold), "tcm", tcm ? "true" : "false", "autoDump", auto ? "true" : "false", "dsm", dsm ? "true" : "false",
                 "multi", multi ? "true" : "false", "grid", grid ? "true" : "false", "chain", chain.Active(plan) && chain.All ? "true" : "false", "status", Quote(chain.Status));
-            var contents = new[]{FlightExport.Capture(false,ut),Obj("plan",JsonUtility.ToJson(plan),"flags",flags,"lastInsertion",chain.Active(plan)?chain.LastInsertion:"null",
+            // Live orbit is in 01-state.vessel.orbit. Never refresh the solver here.
+            var timing = Obj("packed", v.packed ? "true" : "false", "warpMode", Quote(TimeWarp.WarpMode.ToString()),
+                "warpIndex", Number(TimeWarp.CurrentRateIndex), "warpMultiplier", Number(TimeWarp.CurrentRate),
+                "frameId", Number(Time.frameCount), "physicsTime", Number(Time.fixedTime),
+                "flightPlan", chain.Active(plan) ? chain.GenerationInfo(v) : "null");
+            var contents = new[]{FlightExport.Capture(false,ut),Obj("timing",timing,"plan",JsonUtility.ToJson(plan),"flags",flags,"lastInsertion",chain.Active(plan)?chain.LastInsertion:"null",
                 "aligned",chain.Active(plan)?JsonUtility.ToJson(chain.Aligned):"null","scheduled",chain.Active(plan)?ArrayJson(chain.Schedule.Select(n=>JsonUtility.ToJson(n))):"[]"),
                 ArrayJson(solver.maneuverNodes.Where(n=>n!=null).Select(Node)),ArrayJson(patches.Select(Patch))};
 

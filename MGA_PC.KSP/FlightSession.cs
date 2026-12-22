@@ -19,15 +19,29 @@ namespace MGA_PC.KSP
         string warpInfo = "";
         float lastClick = -2;
         bool Busy => running || operation != null || nodes.Busy;
-        static bool Five => TimeWarp.fetch != null && TimeWarp.CurrentRateIndex == 1 && TimeWarp.CurrentRate == 5f;
+        static int RailIndex => TimeWarp.fetch == null ? -1 : WarpSession.Lowest(TimeWarp.fetch.warpRates);
+        bool AtRequestedRate => TimeWarp.fetch != null && TimeWarp.WarpMode == TimeWarp.Modes.HIGH &&
+            TimeWarp.CurrentRateIndex == warp.Index && TimeWarp.CurrentRate == warp.Multiplier;
+        static bool Imminent(Vessel v, FlightPlan p, float rate)
+        {
+            double now = Planetarium.GetUniversalTime();
+            if (p?.nodes != null)
+                foreach (var n in p.nodes)
+                    if (WarpSession.Imminent(now, n.ut, rate)) return true;
+            if (v.patchedConicSolver != null)
+                foreach (var n in v.patchedConicSolver.maneuverNodes)
+                    if (n != null && WarpSession.Imminent(now, n.UT, rate)) return true;
+            return false;
+        }
         static void Rate(int index) => TimeWarp.SetRate(index, true);
         static string WarpReason(Vessel v)
         {
             if (v.packed)
                 return "nave já em trilhos";
-            if (TimeWarp.fetch == null || TimeWarp.CurrentRateIndex != 0 || TimeWarp.WarpMode != TimeWarp.Modes.HIGH ||
-                TimeWarp.fetch.warpRates.Length < 2 || TimeWarp.fetch.warpRates[1] != 5f)
-                return "5x indisponível";
+            if (TimeWarp.fetch == null) return "no TimeWarp controller";
+            if (TimeWarp.CurrentRateIndex != 0 || TimeWarp.CurrentRate != 1f) return "current rate is not 1x";
+            if (TimeWarp.WarpMode != TimeWarp.Modes.HIGH) return "physics warp mode";
+            if (RailIndex < 0) return "no finite HIGH rate above 1x";
             if (v.situation != Vessel.Situations.ORBITING || v.orbit.PeA <= v.mainBody.atmosphereDepth ||
                 v.altitude <= v.mainBody.atmosphereDepth || v.LandedOrSplashed)
                 return "órbita sem margem para warp";
@@ -95,7 +109,7 @@ namespace MGA_PC.KSP
                     throw new InvalidOperationException("Plano ou nave mudou");
                 double now = Planetarium.GetUniversalTime();
                 var frozen = KspOrbitAdapter.At(v.orbit, now);
-                Debug.Log($"[MGA_PC] frozen UT={now:R} packed={v.packed}");
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] frozen UT={now:R} packed={v.packed}"));
                 if (adjust)
                 {
                     var state = ReviewNow(now);
@@ -130,6 +144,7 @@ namespace MGA_PC.KSP
                         return;
                     }
                     current.brakeOptions = revised.brakeOptions;
+                    current.arrivalMu = revised.arrivalMu;
                     current.directCapture = revised.directCapture;
                     current.departure = revised.departure;
                     current.altitudes=revised.altitudes;
@@ -156,7 +171,10 @@ namespace MGA_PC.KSP
                 reason = WarpReason(v);
             }
             catch (Exception e) { reason = e.Message; }
-            warp.Begin(reason, Rate);
+            int index = RailIndex;
+            float rate = index < 0 ? 1 : TimeWarp.fetch.warpRates[index];
+            if (reason == null && Imminent(v, current, rate)) reason = "imminent maneuver";
+            warp.Begin(reason, Rate, index, rate);
             Debug.Log("[MGA_PC] " + (warpInfo = warp.Message));
         }
         void Finish(bool success)
@@ -167,7 +185,7 @@ namespace MGA_PC.KSP
             running = false;
             try
             {
-                warp.Finish(Five, success && keep, Rate);
+                warp.Finish(AtRequestedRate, success && !nodes.Failed && keep, Rate);
             }
             catch (Exception e) { Fail(e); }
             Debug.Log("[MGA_PC] " + (warpInfo = warp.Message));
@@ -187,10 +205,22 @@ namespace MGA_PC.KSP
                     Finish(false);
                     return;
                 }
-                if (!warp.Ready(Ship.packed, Five))
+                if (warp.Requested && Imminent(Ship, asked, warp.Multiplier))
+                {
+                    Finish(false);
+                    Fail(new InvalidOperationException(MgaLoc.T("Manobra próxima. Confira o horário e reaplique em 1x.")));
+                    return;
+                }
+                if (!warp.Ready(Ship.packed, AtRequestedRate))
                     return;
                 if (warpInfo != warp.Message)
                     Debug.LogWarning("[MGA_PC] " + (warpInfo = warp.Message));
+                if (warp.TimedOut)
+                {
+                    Finish(false);
+                    Fail(new InvalidOperationException(MgaLoc.T("Warp instável. Entre em trilhos e tente novamente.")));
+                    return;
+                }
                 var run = operation;
                 operation = null;
                 running = true;
@@ -224,16 +254,18 @@ namespace MGA_PC.KSP
                     return;
                 }
             }
+            if (running && warp.Requested && Ship != null && Imminent(Ship, asked, warp.Multiplier))
+                warp.Finish(AtRequestedRate, false, Rate);
             nodes.Tick();
             if (running && !nodes.Busy)
             {
-                if (asked?.Brake != null && full && !adjusting)
+                if (asked?.Brake != null && full && !adjusting && !nodes.Drifted)
                 {
                     try
                     {
                         if (nodes.Failed || nodes.Schedule.Length != Ship.patchedConicSolver.maneuverNodes.Count)
                             throw new InvalidOperationException(nodes.Status.Split('|').Last().Trim());
-                        moonError = LunarFlight.Verify(asked.Brake, Ship.patchedConicSolver.flightPlan);
+                        moonError = LunarFlight.Verify(asked.Brake, Ship.patchedConicSolver.flightPlan, asked.CircleRadius);
                     }
                     catch (Exception e)
                     {

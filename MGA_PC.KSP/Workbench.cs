@@ -180,6 +180,18 @@ namespace MGA_PC.KSP
                 title = title.Substring(0, 20) + " … " + title.Substring(title.Length - 22);
             badge = tracking ? MgaLoc.T("Estação de rastreamento") : TimeWarp.CurrentRate.ToString("0.#", CultureInfo.InvariantCulture) + "x   •   " + (total > 0 ? MgaLoc.T("Plano ativo • ") + total + MgaLoc.T(" nós") : MgaLoc.T("Sem plano ativo"));
             if(review && !tracking) badge=Flow.ReviewBadge;
+            int index = RailIndex;
+            bool packed = layoutAvailable && layoutShip.packed;
+            float detected = packed ? TimeWarp.CurrentRate : index < 0 ? 0 : TimeWarp.fetch.warpRates[index];
+            if (detected != displayedRate || packed != displayedPacked || rateLanguage != MgaLoc.Language)
+            {
+                displayedRate = detected;
+                displayedPacked = packed;
+                rateLanguage = MgaLoc.Language;
+                railLabel = detected.ToString("G", CultureInfo.InvariantCulture) + "x";
+                keepLabel = detected > 1 ? MgaLoc.Format("Manter {0} após aplicar", railLabel) : MgaLoc.T("Manter warp após aplicar");
+                applyDisplay = null;
+            }
             block = warning = "";
             if (layoutAvailable)
             {
@@ -193,8 +205,10 @@ namespace MGA_PC.KSP
                     block = MgaLoc.T("Motor ativo. Zere o acelerador e aguarde o fim do empuxo.");
                 else if (v.situation != Vessel.Situations.ORBITING || v.orbit.PeA <= v.mainBody.atmosphereDepth)
                     block = MgaLoc.T("Órbita instável. Eleve o periastro antes de aplicar.");
+                else if (!v.packed && plan != null && detected > 1 && Imminent(v, plan, detected))
+                    warning = MgaLoc.T("Manobra próxima. Confira o horário e reaplique em 1x.");
                 else if (!v.packed && WarpReason(v) != null)
-                    warning = MgaLoc.T("5x indisponível. Use warp orbital ou prossiga em 1x.");
+                    warning = MgaLoc.T("Warp orbital indisponível. Use warp orbital ou prossiga em 1x.");
             }
             if (pendingJob == null) progress = "";
             else
@@ -384,6 +398,9 @@ namespace MGA_PC.KSP
                 EndHorizontal();
             }
         }
+        float displayedRate;
+        bool displayedPacked;
+        string rateLanguage, keepLabel, railLabel;
         string footerCode;
         ScreenState lastState;
         int lastCount;
@@ -395,7 +412,9 @@ namespace MGA_PC.KSP
             {
                 lastState=state; lastCount=plan.nodes.Length; lastExisting=liveCount>0; lastKeep=keep; footerCode=MgaLoc.Language;
                 applyDisplay=Flow.Action(state,lastCount,lastExisting);
-                warpDisplay=MgaLoc.T("Tenta 5x → recalcula → aplica → ")+(keep?MgaLoc.T("mantém 5x"):MgaLoc.T("volta a 1x"));
+                warpDisplay = displayedPacked ? MgaLoc.Format("Já em trilhos → recalcula → aplica → mantém {0}", railLabel) :
+                    MgaLoc.Format("Tenta {0} → recalcula → aplica → ", railLabel) +
+                    (keep ? MgaLoc.Format("mantém {0}", railLabel) : MgaLoc.T("volta a 1x"));
             }
             if (state == ScreenState.Unsafe)
             {
@@ -523,7 +542,7 @@ namespace MGA_PC.KSP
         }
         void Daily()
         {
-            keep = Toggle(keep, MgaLoc.T("Manter 5x após aplicar"));
+            keep = Toggle(keep, keepLabel);
             Field(MgaLoc.T("Orçamento de TCM (m/s)"), ref maxTcm);
         }
         double Radius(string name) => bodies.FirstOrDefault(b => b.bodyName == name)?.Radius ?? double.NaN;
@@ -563,7 +582,7 @@ namespace MGA_PC.KSP
                     else
                         Label(line);
                 }
-                if (plan.Brake == null && plan.nodes.LastOrDefault()?.kind != "Capture" && plan.encounters?.Length > 0)
+                if (plan.Brake == null && !plan.nodes.Any(n => n.kind == "Capture") && plan.encounters?.Length > 0)
                     Label(MgaLoc.T("Passagem final • ") + plan.encounters.Last().body + " • Pe alt. " + Alt(plan.encounters.Last().pe, plan.encounters.Last().radius));
             }
             else if (job != null)

@@ -19,11 +19,19 @@ namespace MGA_PC.KSP
         FlightNode Correct(FlightNode nominal)
         {
             var brake = source.Brake;
+            if (nominal.kind == "Circularize")
+            {
+                var first = owned.Last();
+                if (scheduled[next-1].kind == "Capture")
+                    return LunarFlight.Circularize(source, nominal, first.nextPatch, first.UT);
+                var back = LunarFlight.Return(brake, ship.patchedConicSolver.flightPlan);
+                return LunarFlight.Circularize(source, nominal, back, brake.PeUT);
+            }
             if (brake != null && (nominal.kind == "MoonAim" || nominal.kind == "Capture"))
             {
                 var actual = ship.patchedConicSolver.flightPlan;
                 if (nominal.kind == "Capture")
-                    return LunarFlight.Capture(brake, LunarFlight.Return(brake, actual), nominal);
+                    return LunarFlight.Capture(brake, LunarFlight.Return(brake, actual), nominal, source.CircleRadius);
                 var arrivalPatch = actual.FirstOrDefault(o => o?.referenceBody?.bodyName == brake.Planet && o.StartUT > owned.Last().UT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
                 if (arrivalPatch == null)
                     throw new InvalidOperationException(MgaLoc.Format("Sem entrada em {0}",brake.Planet));
@@ -68,7 +76,9 @@ namespace MGA_PC.KSP
                     ut += Math.Ceiling((patch.StartUT - ut) / patch.period) * patch.period;
                 if (!(ut >= patch.StartUT && ut > Planetarium.GetUniversalTime()))
                     throw new InvalidOperationException(MgaLoc.T("Pe real indisponível"));
-                dv = LiveTarget.EncounterBurn(KspOrbitAdapter.At(patch, ut), body.gravParameter, source.boundaries[2 * leg - 1], null, nominal);
+                dv = source.CircleRadius > 0 ?
+                    Search.MoonBrake.Capture(KspOrbitAdapter.At(patch,ut),body.gravParameter,source.CircleRadius) :
+                    LiveTarget.EncounterBurn(KspOrbitAdapter.At(patch, ut), body.gravParameter, source.boundaries[2 * leg - 1], null, nominal);
             }
             else
             {

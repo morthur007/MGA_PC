@@ -73,6 +73,7 @@ namespace MGA_PC.KSP
                 p.captureApo = Apo ?? 0;
                 p.parkingRadius = Parking;
                 p.arrivalMu = To.Mu;
+                if (Parking > 0) p = p.Choose(null);
                 p.seed = hit?.Times;
                 p.secondaryMoonEncounters = hit?.SecondaryMoonEncounters.ToArray() ?? (Tree == null ? null : LunarPolicy.Scan(b, t, Tree, default).ToArray());
             }

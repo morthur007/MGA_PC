@@ -70,14 +70,17 @@ namespace MGA_PC
             for (int stage = child == null ? 2 : 0; stage < 3; stage++)
             {
                 bool enter = stage == 0, outer = stage == 2;
-                double t = enter ? ingress : outer ? escape : egress;
+                // At long mission epochs one UT step can span more than the
+                // crossing tolerance. Iterate on elapsed time on this arc.
+                double dt = (enter ? ingress : outer ? escape : egress) - epoch;
                 double radius = outer ? parent.Soi : child.Soi;
                 bool found = false;
                 for (int j = 0; j < 12; j++)
                 {
+                    double t = epoch + dt;
                     if (t <= epoch)
                         break;
-                    var s = Move(state, stage == 1 ? child.Mu : parent.Mu, t - epoch);
+                    var s = Move(state, stage == 1 ? child.Mu : parent.Mu, dt);
                     var moon = outer ? default : child.At(t - child.ReferenceUT);
                     var rel = enter ? new StateVector(s.R - moon.R, s.V - moon.V) : s;
                     double rate = rel.R.Normalized().Dot(rel.V);
@@ -97,10 +100,10 @@ namespace MGA_PC
                         found = true;
                         break;
                     }
-                    t -= gap / rate;
+                    dt -= gap / rate;
                 }
                 if (!found)
-                    throw new ArithmeticException("Travessia secundária não confirmada");
+                    throw new ArithmeticException(outer ? "Saída da SOI não confirmada: " + parent.Name : "Travessia secundária não confirmada: " + child.Name);
             }
             end = epoch;
             var body = parent.At(end - parent.ReferenceUT);

@@ -86,7 +86,7 @@ namespace MGA_PC.KSP
                         var target=KspBodySnapshot.Capture(destinations[to%destinations.Length],Planetarium.GetUniversalTime());
                         double m=margin=="auto"?Search.Arrival.Margin(target):1000*Num(margin);
                         double r=Search.PeriapsisSafety.CircularRadius(target,m,string.IsNullOrWhiteSpace(parkingKm)?0:Num(parkingKm),capture==3,out bool limited);
-                        hint=(limited?MgaLoc.T("Ajustado • "):"")+(capture==3?MgaLoc.T("Nó direto até elipse • Ap "):MgaLoc.T("Nó direto circular • Pe "))+Alt(r,target.Radius)+(capture==3?MgaLoc.T(" • Circularização estimada"):"");
+                        hint=(limited?MgaLoc.T("Ajustado • "):"")+(capture==3?MgaLoc.T("Nó direto até elipse • Ap "):MgaLoc.T("Nó direto circular • Pe "))+Alt(r,target.Radius)+(capture==3?MgaLoc.T(" • Nó de circularização no Ap"):"");
                     } catch(Exception) { hint=MgaLoc.T("Confira a altitude e a margem."); }
                     }
                     GUILayout.Label(hint,theme.Caption);
@@ -119,8 +119,8 @@ namespace MGA_PC.KSP
                 }
             }
             if (plan.parkingRadius > 0)
-                Label(MgaLoc.T("Circular alta a ") + Alt(plan.parkingRadius,e.radius) + MgaLoc.T(" • após a elipse, estimativa de ") +
-                    TotalSpeed(plan.ParkingCost(plan.Brake)) + MgaLoc.T(" m/s sem nó automático."));
+                Label(MgaLoc.T("Circular alta a ") + Alt(plan.parkingRadius,e.radius) + " • " +
+                    MgaLoc.T("Circularização incluída"));
             else if (plan.captureApo > 0 && plan.arrivalMu > 0)
                 Label(MgaLoc.T("Só a elipse entra no total. Circular baixa depois ≈ ") +
                     TotalSpeed(plan.Brake?.PostCaptureCircularizationDv ?? Search.Arrival.Remaining(plan.arrivalMu,e.pe,plan.captureApo,e.pe)) + " m/s.");
@@ -169,10 +169,16 @@ namespace MGA_PC.KSP
                 altitudes="Pe alt. " + shown.Moon + " " + Number(shown.MoonPeAlt / 1000) + " km • " + shown.Planet + " " + Number(shown.TargetPeAlt / 1000) + " km";
                 clearanceLabel=MgaLoc.T("Margem lunar planejada acima da atmosfera • ") + Number(shown.Clearance / 1000) + " km";
                 aimLabel=MgaLoc.T("Mira ") + TotalSpeed(shown.AimDv) + " m/s  +  " + (shown.Ballistic ? MgaLoc.T("Captura balística • 0,0 m/s") : MgaLoc.T("captura ") + TotalSpeed(shown.CaptureDv) + " m/s");
-                circularLabel=MgaLoc.T("Circular baixa depois • ") + TotalSpeed(shown.PostCaptureCircularizationDv) + MgaLoc.T(" m/s (inclui ajuste de Pe ") + TotalSpeed(shown.ApoTrimDv) + " m/s)";
+                circularLabel=MgaLoc.T("Circular baixa depois • ") + TotalSpeed(shown.PostCaptureCircularizationDv) + " m/s";
+                if (active != null && plan.CircleRadius > 0)
+                {
+                    double Cost(string kind) => plan.nodes.Where(n => n.kind == kind).Sum(n => EjectionPlan.Read(n.burn).Norm);
+                    aimLabel = MgaLoc.T("Mira ") + TotalSpeed(shown.AimDv) + " m/s  +  " + MgaLoc.T("captura ") + TotalSpeed(Cost("Capture")) + " m/s";
+                    circularLabel = MgaLoc.T("Circularização") + " • " + TotalSpeed(Cost("Circularize")) + " m/s";
+                }
                 double gain = plan.ArrivalSaving(shown);
                 savingsLabel=gain > 1 ? MgaLoc.T("Economia no objetivo • ") + TotalSpeed(gain) + " m/s" : MgaLoc.T("Sem economia relevante no objetivo.");
-                appliedMode=active == null ? MgaLoc.T("Aplicação direta • ") + (plan.captureApo > 0 ? MgaLoc.T("elipse solicitada") : MgaLoc.T("circular baixa")) : MgaLoc.T("O freio termina na elipse. A circularização fica para depois.");
+                appliedMode=plan.CircleRadius > 0 ? MgaLoc.T("Transferência e circularização incluídas") : active == null ? MgaLoc.T("Aplicação direta • ") + (plan.captureApo > 0 ? MgaLoc.T("elipse solicitada") : MgaLoc.T("circular baixa")) : MgaLoc.T("O freio termina na elipse. A circularização fica para depois.");
             }
             BeginHorizontal();
             Link(MgaLoc.T("Captura direta"), () => SwitchBrake(null),active==null ? theme.Active : theme.Neutral);

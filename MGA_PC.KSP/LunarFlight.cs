@@ -87,18 +87,54 @@ namespace MGA_PC.KSP
                 throw Stop(back, MgaLoc.T("Desvio pós-lua em"));
             return back;
         }
-        internal static FlightNode Capture(BrakePlan b, Orbit back, FlightNode n)
+        internal static FlightNode Capture(BrakePlan b, Orbit back, FlightNode n, double parking = 0)
         {
             double ut = back.epoch - back.meanAnomalyAtEpoch / back.meanMotion;
             if (back.eccentricity < 1 && back.period > 0)
                 ut += Math.Ceiling((back.StartUT - ut) / back.period) * back.period;
             if (!(ut > Planetarium.GetUniversalTime() && Math.Abs(ut - b.PeUT) < 5))
                 throw Stop(back, MgaLoc.T("Instante de captura inválido em"));
-            return Updated(n, ut, MoonBrake.Capture(KspOrbitAdapter.At(back, ut), back.referenceBody.gravParameter, b.Ap));
+            return Updated(n, ut, MoonBrake.Capture(KspOrbitAdapter.At(back, ut), back.referenceBody.gravParameter, parking > 0 ? parking : b.Ap));
         }
-        internal static double Verify(BrakePlan b, IEnumerable<Orbit> patches)
+        // Recompute the second impulse from the actual post-burn conic.
+        // A moon crossing the radial range alone does not imply an encounter.
+        internal static FlightNode Circularize(FlightPlan plan, FlightNode n, Orbit transfer, double start)
+        {
+            double r = plan.CircleRadius;
+            if (transfer?.referenceBody?.bodyName != n.body || !(transfer.eccentricity < 1 && r > 0))
+                throw new InvalidOperationException(MgaLoc.T("Sem elipse de transferência. Confira os encontros."));
+            NodeChain.RequireSafe(transfer);
+            double mu = transfer.referenceBody.gravParameter;
+            var first = KspOrbitAdapter.At(transfer, start);
+            double ut = start + Arrival.HalfPeriod(mu,first.R.Norm,r);
+            if (ut <= Planetarium.GetUniversalTime() || (transfer.patchEndTransition != Orbit.PatchTransitionType.FINAL &&
+                ut > transfer.EndUT + .001))
+                throw Stop(transfer.nextPatch ?? transfer, MgaLoc.T("Transferência interrompida antes da circularização em"));
+            var state = KspOrbitAdapter.At(transfer,ut);
+            if (!(Math.Abs(state.R.Norm-r) <= RadiusTolerance(r)))
+                throw Stop(transfer, MgaLoc.T("Raio de estacionamento incorreto em"));
+            return Updated(n,ut,Arrival.CircularBurn(state,mu));
+        }
+        static double RadiusTolerance(double r) => Math.Max(.1, 1e-9*r);
+        internal static string CircleIssue(Orbit final, double r)
+        {
+            if (final?.referenceBody == null || !(final.eccentricity >= 0 && final.eccentricity <= 1e-8 &&
+                Math.Abs(final.PeR-r) <= RadiusTolerance(r) &&
+                Math.Abs(final.PeR*(1+final.eccentricity)/(1-final.eccentricity)-r) <= RadiusTolerance(r)))
+                return MgaLoc.T("Órbita de estacionamento fora da tolerância.");
+            return NodeChain.UnsafePatch(final);
+        }
+        internal static double Verify(BrakePlan b, IEnumerable<Orbit> patches, double parking = 0)
         {
             var back = Return(b, patches);
+            if (parking > 0)
+            {
+                var circle = patches.LastOrDefault(o => o?.referenceBody?.bodyName == b.Planet &&
+                    o.patchStartTransition == Orbit.PatchTransitionType.MANEUVER && o.StartUT >= b.PeUT-5);
+                string issue = CircleIssue(circle, parking);
+                if (issue != null) throw new InvalidOperationException(issue);
+                return circle.PeR - parking;
+            }
             var final = b.Ballistic ? back : patches.FirstOrDefault(o => o?.referenceBody?.bodyName == b.Planet && o.patchStartTransition == Orbit.PatchTransitionType.MANEUVER && Math.Abs(o.StartUT - b.PeUT) < 5);
             if (final == null)
                 throw new InvalidOperationException(MgaLoc.T("Sem trecho de captura no planeta"));

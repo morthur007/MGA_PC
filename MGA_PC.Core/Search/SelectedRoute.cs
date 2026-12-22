@@ -130,7 +130,7 @@ namespace MGA_PC.Search
             result.seed = x;
             result.captureApo = plan.captureApo;
             result.parkingRadius = plan.parkingRadius;
-            result.arrivalMu = plan.arrivalMu;
+            result.arrivalMu = end.Mu;
             result.secondaryMoonEncounters = plan.secondaryMoonEncounters;
             if (plan.captureMode == CaptureAssistMode.SingleMoon)
             {
@@ -145,7 +145,7 @@ namespace MGA_PC.Search
                 return result.Choose(chosen.Moon);
             }
             result.brakeOptions = plan.brakeOptions;
-            return result;
+            return result.parkingRadius > 0 ? result.Choose(null) : result;
         }
     }
 }

@@ -78,7 +78,7 @@ namespace MGA_PC.KSP
                     var actual = n;
                     foreach (var node in active)
                         if (nodes.Active(plan) && nodes.Recognized(node, out var step) && step.kind == n.kind && step.body == n.body &&
-                            (n.kind == "Capture" || n.kind == "Ejection" || Math.Abs(n.ut - step.ut) < .001))
+                            (n.kind == "Circularize" || n.kind == "Capture" || n.kind == "Ejection" || Math.Abs(n.ut - step.ut) < .001))
                         {
                             actual = step;
                             applied = true;
@@ -95,6 +95,7 @@ namespace MGA_PC.KSP
                     }
                     if (n.kind == "Capture" && plan.Brake != null)
                         pe = plan.Brake.Pe;
+                    if (n.kind == "Circularize") pe = plan.CircleRadius;
                     string name = NodeName(n.kind,n.body,plan.selectedMoon,leg);
                     lines.Add(name + "    " + TotalSpeed(EjectionPlan.Read(actual.burn).Norm) + " m/s" + (applied ? MgaLoc.T("    ✓ aplicado") : "") +
                         "\n" + Date(actual.ut, earth) + (double.IsNaN(pe) ? "" : "    Pe alt. " + Alt(pe, Radius(n.body))));
@@ -102,7 +103,7 @@ namespace MGA_PC.KSP
                     {
                         var b = plan.Brake;
                         lines.Add(MgaLoc.T("Freio ") + b.Moon + MgaLoc.T(" • balístico, sem nó • ") + Date(b.MoonPeUT, earth) + " • Pe alt. " + Number(b.MoonPeAlt / 1000) + " km");
-                        if (b.Ballistic)
+                        if (b.Ballistic && !plan.nodes.Any(x => x.kind == "Capture"))
                             lines.Add(MgaLoc.T("Captura balística em ") + b.Planet + " • " + Date(b.PeUT, earth));
                     }
                 }
@@ -114,7 +115,7 @@ namespace MGA_PC.KSP
                 activeTitle = MgaLoc.T("Freio ") + lunar.Moon + MgaLoc.T(" • passagem balística");
                 countdown = "T− " + Human.Time(lunar.MoonPeUT - now, earth);
                 burnHint = MgaLoc.T("Sem queima na lua. Confira a altitude de passagem.");
-                chainText = lunar.Ballistic ? MgaLoc.T("Captura balística prevista") : MgaLoc.T("Próxima queima no periastro de ") + lunar.Planet;
+                chainText = lunar.Ballistic && !nodes.Tracked.nodes.Any(x => x.kind == "Capture") ? MgaLoc.T("Captura balística prevista") : MgaLoc.T("Próxima queima no periastro de ") + lunar.Planet;
                 return;
             }
             if (tab != 2 || active.Length == 0)
@@ -135,6 +136,13 @@ namespace MGA_PC.KSP
         {
             if (p.encounters == null || p.encounters.Length == 0)
                 return "";
+            if (p.CircleRadius > 0)
+            {
+                var final = Ship.patchedConicSolver.maneuverNodes.LastOrDefault()?.nextPatch;
+                if (final?.referenceBody?.bodyName == p.encounters.Last().body)
+                    return MgaLoc.T(" • Erro de Pe em ") + final.referenceBody.bodyName + " " + Human.Error(final.PeR - p.CircleRadius);
+                return MgaLoc.T(" • chegada fora dos trechos visíveis");
+            }
             int j = 0;
             foreach (var o in Ship.patchedConicSolver.flightPlan)
             {
@@ -176,7 +184,7 @@ namespace MGA_PC.KSP
             if (nodes.Failed || (!adjusting && (n == 0 || full && n != nodes.Schedule.Length)))
             {
                 failure = true;
-                notice = MgaLoc.T("Cadeia incompleta. Confira as manobras e o limite de encontros.");
+                notice = nodes.Drifted ? MgaLoc.T("Órbita mudou entre nós. Use warp orbital e reaplique a cadeia.") : MgaLoc.T("Cadeia incompleta. Confira as manobras e o limite de encontros.");
                 GoTab(1);
                 return;
             }
@@ -192,7 +200,7 @@ namespace MGA_PC.KSP
                 notice = n + (n == 1 ? MgaLoc.T(" nó aplicado") : MgaLoc.T(" nós aplicados")) + (full ? FinalError(p) : "");
                 if (full && p.Brake != null)
                 {
-                    try { moonError = LunarFlight.Verify(p.Brake, solver.flightPlan); }
+                    try { moonError = LunarFlight.Verify(p.Brake, solver.flightPlan, p.CircleRadius); }
                     catch (Exception ex) { MoonFailure(ex.Message); return; }
                     notice = n + MgaLoc.T(" nós aplicados • Freio ") + p.selectedMoon + MgaLoc.T(" • erro de Pe ") + Human.Error(moonError);
                     Ux("ui_apply_moon_ok", "moon=" + p.selectedMoon);

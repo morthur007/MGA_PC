@@ -118,6 +118,9 @@ namespace MGA_PC.KSP
             scheduled = null;
             Aligned = null;
             previous = null;
+            verified = null;
+            Drifted = false;
+            rebuildOrbit = null;
             LastInsertion = "null";
             next = count = frames = 0;
             blocked = All = false;
@@ -134,7 +137,7 @@ namespace MGA_PC.KSP
             if (v == null)
                 throw new InvalidOperationException("Sem nave ativa");
             if (all && !v.packed)
-                Debug.LogWarning("[MGA_PC] Nave off-rails. Para múltiplos encontros, prefira warp 5x on-rails se seguro.");
+                Debug.LogWarning("[MGA_PC] Nave off-rails. Para múltiplos encontros, prefira warp on-rails se seguro.");
             if (plan == source && ship == v && count > 0 && v.patchedConicSolver.maneuverNodes.Count == count)
             {
                 if (blocked || frames < 5)
@@ -178,6 +181,7 @@ namespace MGA_PC.KSP
             chain = All = all;
             count = next = 1;
             frames = 0;
+            RememberGeneration();
             Status = "Ejeção criada. Aguardando SOI";
             ManualEjection.OnExit = (end, state) =>
             {
@@ -272,7 +276,8 @@ namespace MGA_PC.KSP
             var line = $"{n.kind} {n.body} UT={node.UT:R} dv={burn.Norm:R} errorMps={err:G7} frameErrorMps={projection:G7} prefixStable={stable}";
             Debug.Log("[MGA_PC] verificação " + line);
             Status += " | " + line;
-            string safety=n.kind=="Capture" || n.kind=="Flyby" ? UnsafePatch(node.nextPatch) : null;
+            string safety=n.kind=="Circularize" ? LunarFlight.CircleIssue(node.nextPatch,source.CircleRadius) :
+                n.kind=="Capture" || n.kind=="Flyby" ? UnsafePatch(node.nextPatch) : null;
             if (safety!=null || !stable || !(err <= 1e-4 && projection <= 1e-4))
             {
                 blocked = true;
@@ -292,6 +297,59 @@ namespace MGA_PC.KSP
                 throw new InvalidOperationException(safety ?? $"{n.kind} removido por divergência. Patches recuperados={recovered}");
             }
         }
+        // Keep values only. KSP may mutate Orbit objects in place on the next rebuild.
+        PatchStamp[] verified;
+        double verifiedUntil;
+        StateVector departureState;
+        internal bool Drifted { get; private set; }
+        internal string rebuildOrbit;
+        partial void RecordRebuild();
+        void RememberGeneration()
+        {
+            Drifted = false;
+            RecordRebuild();
+            verifiedUntil = scheduled[Math.Min(next, scheduled.Length - 1)].ut;
+            verified = Prefix(verifiedUntil);
+            departureState = KspOrbitAdapter.At(ship.orbit, scheduled[0].ut);
+        }
+
+        internal static bool SameGeneration(StateVector baseline, StateVector live, PatchStamp[] prior,
+            PatchStamp[] current, out string reason)
+        {
+            double dr = (baseline.R - live.R).Norm, dv = (baseline.V - live.V).Norm;
+            reason = FormattableString.Invariant($"departureDrM={dr:R} departureDvMps={dv:R} arcs={prior.Length}/{current.Length}");
+            if (!(dr <= .001 && dv <= 1e-6) || prior.Length != current.Length) return false;
+            for (int i = 0; i < prior.Length; i++)
+            {
+                var a = prior[i];
+                var b = current[i];
+                // Compare at the same UT, including shifts too small for the rollback guard.
+                if (!a.Matches(b, out reason) || Math.Abs(a.Pe - b.Pe) > .1 ||
+                    Math.Abs(a.Start - b.Start) > .001 || Math.Abs(a.Until - b.Until) > .001 ||
+                    !CloseAt(b.Entry, a.Entry, a.Mu, b.Start - a.Start) ||
+                    !CloseAt(b.Before, a.Before, a.Mu, b.Until - a.Until))
+                    return false;
+            }
+            return true;
+        }
+        static bool CloseAt(StateVector current, StateVector baseline, double mu, double dt) =>
+            KeplerPropagator.Propagate(baseline, mu, dt, out var at) == SolverStatus.Success &&
+            (current.R - at.R).Norm <= .1 && (current.V - at.V).Norm <= 1e-5;
+
+        void CheckGeneration()
+        {
+            if (verified == null) return;
+            try
+            {
+                if (SameGeneration(departureState, KspOrbitAdapter.At(ship.orbit, scheduled[0].ut),
+                    verified, Prefix(verifiedUntil), out var detail)) return;
+                Debug.LogWarning("[MGA_PC] upstream drift " + detail);
+            }
+            catch (Exception e) { Debug.LogWarning("[MGA_PC] upstream check " + e.Message); }
+            Drifted = blocked = true;
+            chain = false;
+            throw new InvalidOperationException(MgaLoc.T("Órbita mudou entre nós. Use warp orbital e reaplique a cadeia."));
+        }
         void AddNext()
         {
             if (!ManualEjection.Armed || ship != FlightGlobals.ActiveVessel || ManualEjection.Waiting)
@@ -299,7 +357,9 @@ namespace MGA_PC.KSP
             VerifyOwned();
             var solver = ship.patchedConicSolver;
             solver.UpdateFlightPlan();
+            RecordRebuild();
             VerifyOwned();
+            CheckGeneration();
             var originalOrbit = ship.orbit;
             double ut = Planetarium.GetUniversalTime();
             var reference = KspOrbitAdapter.At(originalOrbit, ut);
@@ -331,6 +391,7 @@ namespace MGA_PC.KSP
             try
             {
                 ValidateInserted(originalOrbit, ut, reference);
+                if (!blocked) RememberGeneration();
             }
             catch (Exception e) { blocked = true; chain = false; Status += " | " + e.Message; Debug.LogWarning("[MGA_PC] " + e.Message); }
         }
@@ -358,6 +419,11 @@ namespace MGA_PC.KSP
             }
             if (!blocked && next > 1 && scheduled[next - 1].kind == "TCM")
                 LogIncoming("após nó TCM");
+            if (!blocked && All && chain && next == scheduled.Length)
+            {
+                try { VerifyOwned(); CheckGeneration(); }
+                catch (Exception e) { blocked = true; chain = false; Status += " | " + e.Message; Debug.LogWarning("[MGA_PC] " + e.Message); }
+            }
             Dump?.Invoke(source);
             if (Status.StartsWith("Ejeção criada"))
             {
@@ -391,8 +457,10 @@ namespace MGA_PC.KSP
                 Debug.Log("[MGA_PC] encounter " + detail);
                 j++;
             }
-            if (j < source.encounters.Length)
+            // Do not report a missing future encounter after an earlier node failed.
+            if (!blocked && chain && next == scheduled.Length && j < source.encounters.Length)
             {
+                blocked = true;
                 Status += " | Sem patch para " + source.encounters[j].body;
                 Debug.LogWarning("[MGA_PC] Sem patch para " + source.encounters[j].body);
             }

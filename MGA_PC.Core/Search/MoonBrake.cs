@@ -170,7 +170,9 @@ namespace MGA_PC.Search
                         // trim even when the actual flight stops at the first bound ellipse.
                         double directSpeed = Sqrt(prior + 2 * mu / low), circ = Sqrt(mu / low);
                         double post = trim + Speed(mu, low, ap) - circ;
-                        double score = cost + (plan.parkingRadius > 0 ? Arrival.Remaining(mu, pe, ap, plan.parkingRadius) :
+                        if (plan.arrivalMu > 0)
+                            post = Arrival.ViaPe(mu, pe, ap, low);
+                        double score = cost + (plan.parkingRadius > 0 ? Arrival.ViaPe(mu, pe, ap, plan.parkingRadius) :
                             plan.captureApo > 0 ? 0 : post);
                         if (!(burn >= 0 && score < incumbent))
                             return;
@@ -193,6 +195,18 @@ namespace MGA_PC.Search
                         var atPe = Go(back, mu, dt);
                         if (Abs(atPe.R.Norm - pe) > .1)
                             return;
+                        // The half-orbit to parking may cross the braking moon again.
+                        if (plan.arrivalMu > 0 && (plan.parkingRadius > 0 || plan.captureApo <= 0))
+                        {
+                            double park = plan.parkingRadius > 0 ? plan.parkingRadius : low;
+                            if (Abs(park-pe) > .001)
+                            {
+                                var transfer = new StateVector(atPe.R, atPe.V + Capture(atPe,mu,park));
+                                foreach (var other in children)
+                                    if (LunarPolicy.Find(other,transfer,exit+dt,Arrival.HalfPeriod(mu,pe,park),token:ct) != null)
+                                        return;
+                            }
+                        }
                         local = new BrakePlan
                         {
                             Moon = moon.Name,
