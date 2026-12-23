@@ -16,6 +16,11 @@ public partial class Cases
         That(ThemeGeometry.ListHeight(900,300),Is.EqualTo(300));
         That(ThemeGeometry.ListHeight(0,300),Is.EqualTo(300));
         That(ThemeGeometry.ListHeight(900,10),Is.EqualTo(ThemeGeometry.MinList));
+        That(ThemeGeometry.ScrollContent(557,24,0,19),Is.EqualTo(514));
+        float cell=ThemeGeometry.Cell(514,32,4,4);
+        That(4*cell+3*4+32,Is.LessThanOrEqualTo(514));
+        That(ThemeGeometry.Columns(120,4,4,510),Is.EqualTo(4));
+        That(ThemeGeometry.Columns(140,4,4,510),Is.EqualTo(2));
         for(int count=0;count<=4;count++)
         {
             var node=new ConfigNode();

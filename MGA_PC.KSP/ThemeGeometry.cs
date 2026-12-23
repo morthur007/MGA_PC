@@ -20,6 +20,14 @@ namespace MGA_PC.KSP
             float room = Math.Max(MinList, available);
             return content > 0 ? Math.Min(content, room) : room;
         }
+        // Width of scroll content, always leaving room for the vertical bar.
+        public static float ScrollContent(float window, float windowPadding, float viewPadding, float bar) =>
+            (float)Math.Floor(window - windowPadding - viewPadding - bar);
+        public static float Cell(float content, float chrome, float gap, int count) =>
+            (float)Math.Floor((content - chrome - (count - 1) * gap) / count);
+        // Equal-width buttons in one row if the widest label fits, otherwise two per row.
+        public static int Columns(float widest, int count, float gap, float room) =>
+            count * widest + (count - 1) * gap <= room ? count : Math.Min(2, count);
         public static double Distance(double x, double y, double w, double h, double radius)
         {
             double a = Math.Abs(x-w/2) - w/2 + radius, b = Math.Abs(y-h/2) - h/2 + radius;

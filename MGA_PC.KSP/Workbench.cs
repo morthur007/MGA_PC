@@ -326,7 +326,11 @@ namespace MGA_PC.KSP
             if (desired != tab && !layoutBusy && work == null)
                 queue.Enqueue(() => GoTab(desired));
             bool compact = compactLayout;
-            if (!compact) scroll = BeginScrollView(scroll, false, false, ExpandHeight(true));
+            if (!compact)
+            {
+                scroll = BeginScrollView(scroll, false, false, ExpandHeight(true));
+                BeginVertical(theme.Content, Width(InnerWidth));
+            }
             try
             {
                 if (review && !tracking)
@@ -354,7 +358,11 @@ namespace MGA_PC.KSP
                 }
             }
             catch (Exception e) { Fail(e); }
-            if (!compact) EndScrollView();
+            if (!compact)
+            {
+                EndVertical();
+                EndScrollView();
+            }
             Rule();
             if (clear)
             {
@@ -469,11 +477,15 @@ namespace MGA_PC.KSP
 
             Request(false, true);
         }
+        // Every table sits in a card inside a content group.
         void Table(string[] cells,bool values=false)
         {
+            int gap=Mathf.Max(theme.Body.margin.right,theme.Body.margin.left);
+            float cell=ThemeGeometry.Cell(InnerWidth,theme.Content.padding.horizontal+theme.Card.margin.horizontal+
+                theme.Card.padding.horizontal+theme.Body.margin.horizontal,gap,4);
             BeginHorizontal();
             for(int i=0;i<4;i++)
-                GUILayout.Label(cells[i],cells==Headings ? theme.Caption : values && i==2 ? theme.Number : theme.Body,Width((window.width-94)/4));
+                GUILayout.Label(cells[i],cells==Headings ? theme.Caption : values && i==2 ? theme.Number : theme.Body,Width(cell));
             EndHorizontal();
         }
         Vector2 routeScroll;
@@ -482,11 +494,8 @@ namespace MGA_PC.KSP
         readonly Dictionary<int,Rect> cardRects = new Dictionary<int,Rect>();
         void CompareCards()
         {
-            bool split=window.width<510;
-            if(!split) BeginHorizontal();
             previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>nas 3 melhores rotas</color></size>"));
-            bool filtered = Toggle(clean,MgaLoc.T("Só rotas limpas"),Width(158));
-            if(!split) EndHorizontal();
+            bool filtered = Toggle(clean,MgaLoc.T("Só rotas limpas"));
             int order=Toolbar(sort,Orders);
             if (order != sort || filtered != clean)
                 queue.Enqueue(() => { sort = order; clean = filtered; focusBest = true; InvalidateCards(); routeScroll=Vector2.zero; });
@@ -515,10 +524,8 @@ namespace MGA_PC.KSP
             if(many)
             {
                 routeScroll=BeginScrollView(routeScroll,false,false,Height(listHeight));
-                BeginVertical();
+                BeginVertical(theme.Content, Width(InnerWidth));
             }
-            BeginHorizontal();
-            BeginVertical();
             for (int i = 0; i < Math.Min(shown, ranked.Length); i++)
             {
                 var row = ranked[i];
@@ -559,9 +566,6 @@ namespace MGA_PC.KSP
                 if(!active && GUI.Button(rect,GUIContent.none,GUIStyle.none))
                     queue.Enqueue(()=>SelectRoute(idx,false));
             }
-            EndVertical();
-            if(many || !compactLayout) Space(8);
-            EndHorizontal();
             if (shown < ranked.Length)
                 Link(MgaLoc.T("Ver mais rotas"), () => shown += 6);
             if(many)

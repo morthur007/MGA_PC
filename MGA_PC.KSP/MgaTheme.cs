@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.GUILayout;
 namespace MGA_PC.KSP
@@ -9,7 +10,7 @@ namespace MGA_PC.KSP
     {
         internal readonly GUISkin Skin;
         internal readonly GUIStyle Window, Card, SelectedCard, HoverCard, Neutral, Compact, Active, Tab, Danger, Main, Drawer, Input, Track,
-            Body, Caption, Prefix, Heading, Accent, Number, Clock, SelectLabel, SelectedLabel, Success, Caution, Alert, Line;
+            Content, Body, Caption, Prefix, Heading, Accent, Number, Clock, SelectLabel, SelectedLabel, Success, Caution, Alert, Line;
         internal static Color Hex(int rgb) =>
             new Color((rgb >> 16 & 255)/255f, (rgb >> 8 & 255)/255f, (rgb & 255)/255f);
         static void Tint(GUIStyle s,int rgb)
@@ -33,12 +34,22 @@ namespace MGA_PC.KSP
             }
             return s;
         }
+        // Label arrays are replaced on a language change, so each is measured once.
+        readonly Dictionary<string[],float> widest=new Dictionary<string[],float>();
+        internal float Widest(string[] labels)
+        {
+            if(widest.TryGetValue(labels,out float width)) return width;
+            foreach(var label in labels) width=Mathf.Max(width,Tab.CalcSize(new GUIContent(label)).x);
+            return widest[labels]=width;
+        }
         internal MgaTheme(GUISkin skin)
         {
             Skin=skin;
             // Top padding stays stock: it holds the window title.
             Window=new GUIStyle(skin.window){wordWrap=false,clipping=TextClipping.Clip};
             Window.padding=new RectOffset(12,12,skin.window.padding.top,10);
+            // Keeps button bevels off both edges of a scroll viewport.
+            Content=new GUIStyle{padding=new RectOffset(2,2,0,0)};
             Body=Text(skin.label,12);
             Caption=Text(skin.label,11);
             Prefix=new GUIStyle(Caption){wordWrap=false,stretchWidth=false};
@@ -79,8 +90,22 @@ namespace MGA_PC.KSP
         bool Narrow(string s,float width)=>GUILayout.Button(s,theme.Compact,MinWidth(width));
         string TextField(string s)=>GUILayout.TextField(s,theme.Input);
         bool Toggle(bool on,string text,params GUILayoutOption[] options)=>GUILayout.Toggle(on,text,theme.Track,options);
-        int Toolbar(int selectedIndex,string[] labels)=>
-            GUILayout.Toolbar(selectedIndex,labels,theme.Tab,labels==Counts?Width(214):ExpandWidth(true));
+        float InnerWidth
+        {
+            get
+            {
+                var view=theme.Skin.scrollView;
+                var bar=theme.Skin.verticalScrollbar;
+                return ThemeGeometry.ScrollContent(window.width,theme.Window.padding.horizontal,
+                    view.padding.horizontal+view.margin.horizontal,Mathf.Max(16,bar.fixedWidth)+bar.margin.left);
+            }
+        }
+        int Toolbar(int selectedIndex,string[] labels)
+        {
+            float room=labels==Counts ? 214 : InnerWidth-theme.Content.padding.horizontal;
+            int columns=ThemeGeometry.Columns(theme.Widest(labels),labels.Length,theme.Tab.margin.right,room);
+            return SelectionGrid(selectedIndex,labels,columns,theme.Tab,labels==Counts?Width(214):ExpandWidth(true));
+        }
         void Rule()=>GUILayout.Label("",theme.Line);
     }
 }
