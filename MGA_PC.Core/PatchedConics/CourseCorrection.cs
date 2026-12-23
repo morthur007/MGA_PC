@@ -11,7 +11,7 @@ namespace MGA_PC
 
         // Latest feasible sample first. A pre-existing impulse is re-evaluated at its own UT.
         public static bool Select(double now, double start, double entry, double budget, double minimum,
-            Func<double, Vec3d?> evaluate, out double ut, out Vec3d burn, out string reason, double? fixedUT = null)
+            Func<double, Vec3d?> evaluate, out double ut, out Vec3d burn, out string reason, double? fixedUT = null, bool allowFallback = false)
         {
             ut = 0;
             burn = default;
@@ -22,9 +22,39 @@ namespace MGA_PC
             if (hi < lo)
                 return false;
             bool tiny = false, attempted = false;
+            if (fixedUT.HasValue)
+            {
+                double t = fixedUT.Value;
+                if (t >= lo && Allowed(now, t, entry))
+                {
+                    attempted = true;
+                    try
+                    {
+                        var dv = evaluate(t);
+                        if (dv.HasValue && dv.Value.Norm <= budget)
+                        {
+                            if (dv.Value.Norm >= minimum && dv.Value.Norm > 0)
+                            {
+                                ut = t;
+                                burn = dv.Value;
+                                reason = "";
+                                return true;
+                            }
+                            tiny = true;
+                        }
+                    }
+                    catch (ArithmeticException) { /* Fall through if fallback allowed. */ }
+                }
+                if (!allowFallback)
+                {
+                    if (attempted)
+                        reason = tiny ? "TCM abaixo do mínimo executável" : "Sem TCM viável nos patches e orçamento disponíveis";
+                    return false;
+                }
+            }
             for (int i = 18; i >= 0; i--)
             {
-                double t = fixedUT ?? (lo + (hi - lo) * (i / 20.0));
+                double t = lo + (hi - lo) * (i / 20.0);
                 if (t >= lo && Allowed(now, t, entry))
                 {
                     attempted = true;
@@ -45,11 +75,109 @@ namespace MGA_PC
                     }
                     catch (ArithmeticException) { /* Try an earlier point. */ }
                 }
-                if (fixedUT.HasValue)
-                    break;
             }
             if (attempted)
                 reason = tiny ? "TCM abaixo do mínimo executável" : "Sem TCM viável nos patches e orçamento disponíveis";
+            return false;
+        }
+
+        // Sensitivity- and Δv-aware selection across the transfer window.
+        // Avoids giant-lever-arm boundary spikes (e.g., right at origin SOI exit) when a
+        // lower-sensitivity heliocentric sample exists within budget.
+        // Reports belowMinimum=true when the correction is smaller than minimum so callers
+        // treat it as on-target rather than a failure.
+        public static bool SelectBest(double now, double start, double entry, double budget, double minimum,
+            Func<double, Vec3d?> evaluate, Func<double, Vec3d, double> sensitivity,
+            out double ut, out Vec3d burn, out double chosenSensitivity, out bool belowMinimum, out string reason,
+            bool avoidStartBoundary = false)
+        {
+            ut = 0;
+            burn = default;
+            chosenSensitivity = double.NaN;
+            belowMinimum = false;
+            if (!(minimum >= 0 && minimum <= budget && budget > 0 && MathCompat.IsFinite(budget)))
+                throw new ArgumentException("Confira mínimo e orçamento de TCM.");
+            double lo = Max(now + Lead, start), hi = entry - Buffer;
+            reason = "Sem janela futura para TCM antes da próxima SOI";
+            if (hi < lo)
+                return false;
+
+            bool attempted = false, tiny = false, found = false;
+            double bestScore = double.PositiveInfinity;
+            double bestFallbackScore = double.PositiveInfinity;
+            double bestFallbackUt = 0, bestFallbackSens = double.NaN;
+            Vec3d bestFallbackBurn = default;
+            double startMargin = avoidStartBoundary ? Max(60.0, 0.02 * (hi - lo)) : 0.0;
+
+            for (int i = 18; i >= 0; i--)
+            {
+                double t = lo + (hi - lo) * (i / 20.0);
+                if (t < lo || !Allowed(now, t, entry))
+                    continue;
+                attempted = true;
+                try
+                {
+                    var dv = evaluate(t);
+                    if (!dv.HasValue)
+                        continue;
+                    double mag = dv.Value.Norm;
+                    if (!MathCompat.IsFinite(mag))
+                        continue;
+                    if (mag < minimum || mag <= 0)
+                    {
+                        tiny = true;
+                        continue;
+                    }
+                    if (mag > budget)
+                        continue;
+
+                    double sens = sensitivity != null ? sensitivity(t, dv.Value) : double.NaN;
+                    // Score combines Δv with sensitivity penalty (prefer lower sensitivity & lower Δv).
+                    double score = MathCompat.IsFinite(sens) && sens > 0 ? mag * (1.0 + sens / 1e7) : mag;
+                    bool nearStart = avoidStartBoundary && (t - lo) < startMargin;
+                    if (nearStart)
+                    {
+                        if (score < bestFallbackScore)
+                        {
+                            bestFallbackScore = score;
+                            bestFallbackUt = t;
+                            bestFallbackBurn = dv.Value;
+                            bestFallbackSens = sens;
+                        }
+                    }
+                    else if (score < bestScore)
+                    {
+                        bestScore = score;
+                        ut = t;
+                        burn = dv.Value;
+                        chosenSensitivity = sens;
+                        found = true;
+                    }
+                }
+                catch (ArithmeticException) { /* Try another sample. */ }
+            }
+
+            if (!found && bestFallbackScore < double.PositiveInfinity)
+            {
+                ut = bestFallbackUt;
+                burn = bestFallbackBurn;
+                chosenSensitivity = bestFallbackSens;
+                found = true;
+            }
+
+            if (found)
+            {
+                reason = "";
+                return true;
+            }
+            if (attempted && tiny)
+            {
+                belowMinimum = true;
+                reason = "TCM abaixo do mínimo executável";
+                return false;
+            }
+            if (attempted)
+                reason = "Sem TCM viável nos patches e orçamento disponíveis";
             return false;
         }
 
@@ -113,28 +241,10 @@ namespace MGA_PC
         public static Vec3d Assist(StateVector incoming, double ut, Vec3d nominal, BodySnapshot parent,
             BodySnapshot child, double ingress, double egress, double escape, Boundary target, double mu, double periUT)
         {
-            Vec3d Residual(Vec3d dv)
-            {
-                var solar = Escape(new StateVector(incoming.R, incoming.V + dv), ut, parent, child, ingress, egress, escape, out double t);
-                return LiveTarget.AimEncounter(solar, parent.CentralMu, t, target, mu, periUT);
-            }
-            var x = nominal;
-            for (int i = 0; i < 10; i++)
-            {
-                var f = Residual(x);
-                if (f.Norm < (child == null ? 1e-10 : 1e-8))
-                    return x;
-                const double h = .0001;
-                Vec3d Col(Vec3d d) => (Residual(x + d) - Residual(x - d)) / (2 * h);
-                var a = Col(new Vec3d(h, 0, 0));
-                var b = Col(new Vec3d(0, h, 0));
-                var c = Col(new Vec3d(0, 0, h));
-                double det = a.Dot(b.Cross(c));
-                if (!(Abs(det) > 1e-12))
-                    break;
-                x -= new Vec3d(f.Dot(b.Cross(c)), a.Dot(f.Cross(c)), a.Dot(b.Cross(f))) / det;
-            }
-            throw new ArithmeticException("Sem fechamento com encontro secundário");
+            var fit = FlybyRefit.Solve(incoming, ut, nominal, parent, child, ingress, egress, escape, target, mu, periUT);
+            if (!fit.Converged)
+                throw new ArithmeticException("Sem fechamento com encontro secundário");
+            return fit.Burn;
         }
     }
 }

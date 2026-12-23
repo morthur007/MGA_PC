@@ -13,6 +13,13 @@ namespace MGA_PC.KSP
         public static string Window(string width) => double.TryParse(width, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) &&
             n > 0 && !double.IsInfinity(n) ? width : Automatic;
         public static bool Warn(int legs) => legs == FlybyLimit + 1;
+        public const int MinList = 157;
+        // Route viewport: as tall as the cards, capped by the room left in the window.
+        public static float ListHeight(float content, float available)
+        {
+            float room = Math.Max(MinList, available);
+            return content > 0 ? Math.Min(content, room) : room;
+        }
         public static double Distance(double x, double y, double w, double h, double radius)
         {
             double a = Math.Abs(x-w/2) - w/2 + radius, b = Math.Abs(y-h/2) - h/2 + radius;

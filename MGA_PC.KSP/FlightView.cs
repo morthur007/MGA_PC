@@ -38,19 +38,30 @@ namespace MGA_PC.KSP
             {
                 notice = MgaLoc.T("Abra a nave do plano salvo e tente novamente.");
                 failure = true;
+                Debug.LogWarning("[MGA_PC] validate_restored skipped reason=no_tracked_plan");
                 return;
             }
             double now = Planetarium.GetUniversalTime();
-            if (layoutShip.patchedConicSolver.maneuverNodes.Any(n => n != null && n.UT > now && !nodes.Recognized(n, out _)))
-            {
-                notice = MgaLoc.T("Há nós externos ou editados. Revise-os no mapa antes de ajustar.");
-                failure = true;
-                return;
-            }
+            var stage = RefreshStage(now, true);
+            bool anyUnrecognized = layoutShip.patchedConicSolver.maneuverNodes.Any(n => n != null && n.UT > now && !nodes.Recognized(n, out _));
+            Debug.Log(FormattableString.Invariant($"[MGA_PC] validate_restored unrecognized={anyUnrecognized} {stage?.Summary ?? "stage=none"}"));
             review = false;
-            tick=-1;
-            failure = false;
-            notice = MgaLoc.T("Plano salvo conferido com a nave ativa.");
+            tick = -1;
+            if (stage != null && stage.NeedsReplan)
+            {
+                failure = true;
+                notice = stage.Stage == FlightStage.MissedEjection ? ReviewPolicy.Missed : MgaLoc.T("Fora da rota planejada. Replaneje a partir da órbita atual.");
+            }
+            else if (anyUnrecognized || (stage != null && stage.ResidualOrEditedNodes))
+            {
+                failure = false;
+                notice = MgaLoc.T("Plano restaurado com nós alterados ou ausentes. Use Re-sincronizar / TCM para reconstruir.");
+            }
+            else
+            {
+                failure = false;
+                notice = MgaLoc.T("Plano salvo conferido com a nave ativa.");
+            }
             GoTab(2);
         }
         void ReadFlight(double now)
@@ -60,12 +71,19 @@ namespace MGA_PC.KSP
             chainText = "";
             countdown = "";
             burnHint = "";
-            canAdjust = Flow.ShowFlight(review) && layoutAvailable && plan != null && nodes.Active(plan) && plan.boundaries?.Length > 0;
+            canAdjust = Flow.ShowFlight(review) && layoutAvailable && plan != null && (nodes.Active(plan) || plan.departure?.sequence?.Length >= 2) && plan.boundaries?.Length > 0;
             if (!layoutAvailable)
                 return;
             var list = layoutShip.patchedConicSolver.maneuverNodes;
             if (list == null)
                 return;
+            if (plan != null)
+            {
+                var st = RefreshStage(now, false);
+                stageLabel = st == null ? "" : FormatStageBadge(st);
+            }
+            else
+                stageLabel = "";
             var active = list.Where(n => n != null && n.UT > now).OrderBy(n => n.UT).ToArray();
             recognizedAll = list.All(n => n != null && nodes.Recognized(n, out _));
             if (plan != null && tab == 1)
@@ -190,10 +208,29 @@ namespace MGA_PC.KSP
             }
             if (adjusting)
             {
-                bool updated = nodes.Status.Contains("TCM " + p.departure.parent + " UT=") && nodes.Status.Contains("Δajuste=");
-                if (updated)
-                    Ux("ui_tcm_applied");
-                notice = updated ? MgaLoc.T("Correção aplicada. Confira o próximo nó.") : nodes.Status.Contains("Sem patch") ? MgaLoc.T("Encontro ainda invisível. Reveja os trechos no mapa.") : MgaLoc.T("Revisão concluída sem nova TCM. Confira os próximos nós.");
+                if (lastReconcile != null)
+                {
+                    if (lastReconcile.TcmApplied)
+                        Ux("ui_tcm_applied");
+                    var text = MgaLoc.T("Reconciliação concluída • ") + lastReconcile.NodesUpdated + MgaLoc.T(" nós atualizados");
+                    if (lastReconcile.TcmApplied)
+                        text += MgaLoc.T(" • TCM ") + (lastReconcile.TcmDv < 1 ? Speed(lastReconcile.TcmDv) : TotalSpeed(lastReconcile.TcmDv)) + " m/s";
+                    else if (lastReconcile.OnTarget)
+                        text += MgaLoc.T(" • no alvo");
+                    if (!string.IsNullOrEmpty(lastReconcile.Warning))
+                    {
+                        failure = false;
+                        text += " • " + lastReconcile.Warning;
+                    }
+                    notice = text;
+                }
+                else
+                {
+                    bool updated = nodes.Status.Contains("TCM " + p.departure.parent + " UT=") && nodes.Status.Contains("Δajuste=");
+                    if (updated)
+                        Ux("ui_tcm_applied");
+                    notice = updated ? MgaLoc.T("Correção aplicada. Confira o próximo nó.") : nodes.Status.Contains("Sem patch") ? MgaLoc.T("Encontro ainda invisível. Reveja os trechos no mapa.") : MgaLoc.T("Revisão concluída sem nova TCM. Confira os próximos nós.");
+                }
             }
             else
             {
@@ -226,6 +263,8 @@ namespace MGA_PC.KSP
             }
             if (!canAdjust)
                 return;
+            if (stageLabel.Length > 0)
+                Tint(stageLabel, currentStage != null && currentStage.NeedsReplan ? Red : currentStage != null && currentStage.ResidualOrEditedNodes ? Amber : Plain);
             if(nodes.Schedule != null && nodes.Schedule.Length>0)
             {
                 BeginVertical(theme.Card);
@@ -282,18 +321,34 @@ namespace MGA_PC.KSP
                 {
                     if (confirmAdjustment == plan && quotedBudget == maxTcm && Planetarium.GetUniversalTime() < quoteUntil)
                     {
-                        if (reviewed != ReviewNow(Planetarium.GetUniversalTime()))
-                        {
-                            PreviewCorrection();
-                            return;
-                        }
                         bool rebuild = reviewed == ReviewAction.Rebuild;
+                        Debug.Log(FormattableString.Invariant($"[MGA_PC] resync confirmed rebuild={rebuild} {currentStage?.Summary ?? "stage=none"} maxTcm={maxTcm}"));
                         Request(!rebuild, rebuild);
                         ResetActions();
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[MGA_PC] resync confirm expired or changed; refreshing preview");
+                        PreviewCorrection();
                     }
                 });
             else
                 Primary(MgaLoc.T("Re-sincronizar / TCM"), PreviewCorrection);
+        }
+        static string FormatStageBadge(StageReport s)
+        {
+            string info = MgaLoc.T("Estágio detectado • ");
+            if (s.Stage == FlightStage.TargetSoi)
+                info += MgaLoc.T("Dentro da SOI de ") + s.Body + (s.Phase == "awaiting_circularization" ? MgaLoc.T(" • aguardando circularização") : s.Phase == "complete" ? MgaLoc.T(" • missão concluída") : s.Phase == "outbound" ? MgaLoc.T(" • saída de captura perdida") : "");
+            else if (s.Stage == FlightStage.FlybySoi)
+                info += MgaLoc.T("Dentro da SOI de ") + s.Body + " (" + s.Phase + ")";
+            else if (s.Stage == FlightStage.Transfer)
+                info += MgaLoc.T("Perna ") + s.LegIndex + ": " + s.Body + " → " + s.ExpectedBody + " (" + s.Phase + ")";
+            else
+                info += s.Stage + " (" + s.Body + " • " + s.Phase + ")";
+            if (s.ResidualOrEditedNodes)
+                info += " • " + MgaLoc.T("Nós alterados/residuais detectados (ex.: MechJeb2).");
+            return info;
         }
         ReviewAction ReviewNow(double now)
         {
@@ -306,31 +361,58 @@ namespace MGA_PC.KSP
         ReviewAction reviewed;
         void PreviewCorrection()
         {
-            if (Busy || !canAdjust || Ship != layoutShip)
+            if (Busy || !canAdjust || Ship != layoutShip || plan == null)
+            {
+                Debug.LogWarning(FormattableString.Invariant($"[MGA_PC] tcm_preview skipped busy={Busy} canAdjust={canAdjust} sameShip={Ship == layoutShip} hasPlan={plan != null}"));
+                if (!canAdjust && plan != null && layoutAvailable)
+                    notice = MgaLoc.T("Abra a nave do plano salvo e tente novamente.");
                 return;
+            }
             Ux("ui_tcm_requested");
             ResetActions();
             failure = false;
             notice = "";
             quotedBudget = maxTcm;
             var now = Planetarium.GetUniversalTime();
+            var stage = RefreshStage(now, true);
             reviewed = ReviewNow(now);
-            if (reviewed == ReviewAction.Missed)
+            Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview {stage?.Summary ?? "stage=none"} reviewed={reviewed} live={Ship.patchedConicSolver.maneuverNodes.Count} maxTcm={maxTcm} floorTcm={floorTcm}"));
+            if (stage != null && stage.NeedsReplan)
             {
-                quote = ReviewPolicy.Missed;
+                quote = stage.Stage == FlightStage.MissedEjection ? ReviewPolicy.Missed : MgaLoc.T("Fora da rota planejada. Replaneje a partir da órbita atual.");
+                Debug.LogWarning("[MGA_PC] tcm_preview needs_replan " + stage.Summary);
                 return;
             }
-            if (reviewed == ReviewAction.Rebuild)
+            if (stage != null && stage.Stage == FlightStage.PreEjection)
             {
-                quote = MgaLoc.T("Não há nós no mapa. Recriar a cadeia completa antes da ejeção?");
+                if (Ship.patchedConicSolver.maneuverNodes.Count == 0)
+                {
+                    reviewed = ReviewAction.Rebuild;
+                    quote = MgaLoc.T("Não há nós no mapa. Recriar a cadeia completa antes da ejeção?");
+                }
+                else
+                {
+                    reviewed = ReviewAction.Refit;
+                    quote = stage.Body + MgaLoc.T(" pré-ejeção: recalcular partida e reconstruir nós a partir da órbita atual?");
+                }
                 confirmAdjustment = plan;
                 quoteUntil = now + 120;
                 return;
             }
-            var entry = plan.boundaries.FirstOrDefault(b => b.side == "entry" && plan.departure.epochs[b.leg] > now + 30);
+            if (stage != null && (stage.Stage == FlightStage.TargetSoi || stage.Stage == FlightStage.FlybySoi))
+            {
+                reviewed = ReviewAction.AdjustFlight;
+                quote = MgaLoc.T("Aguardando próxima etapa no corpo atual.");
+                confirmAdjustment = plan;
+                quoteUntil = now + 120;
+                return;
+            }
+            int activeLeg = Math.Max(1, stage != null ? stage.LegIndex : 1);
+            var entry = plan.boundaries.FirstOrDefault(b => b.side == "entry" && b.leg >= activeLeg && plan.departure.epochs[b.leg] > now + 30);
             if (entry == null)
             {
                 quote = MgaLoc.T("Sem encontro futuro. Escolha uma nova rota.");
+                Debug.LogWarning("[MGA_PC] tcm_preview no_future_encounter activeLeg=" + activeLeg);
                 return;
             }
             var exit = plan.boundaries.Single(b => b.side == "exit" && b.leg == entry.leg);
@@ -338,44 +420,99 @@ namespace MGA_PC.KSP
             double encounter = plan.departure.epochs[entry.leg];
             var target = bodies.Single(b => b.bodyName == entry.body);
             var live = solver.flightPlan.FirstOrDefault(o => o?.referenceBody == target && o.StartUT > exit.ut && o.StartUT < encounter && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
+            double targetPe = plan.encounters[entry.leg - 1].pe;
+            double safePe = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target, now));
+            if (live != null && TcmCheck.IsOnTarget(live.PeR, targetPe, safePe, target.Radius, out double missM))
+            {
+                quote = MgaLoc.T("No alvo — nenhuma correção necessária.") + " " + entry.body + " ΔPe=" + Human.Error(missM);
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview on_target body={entry.body} actualPe={live.PeR:F1} targetPe={targetPe:F1} missM={missM:F1}"));
+                confirmAdjustment = plan;
+                quoteUntil = now + 120;
+                return;
+            }
             double end = Math.Min(entry.ut, live?.StartUT ?? entry.ut);
-            var prior = solver.maneuverNodes.FirstOrDefault(n => n != null && n.UT > Math.Max(now, exit.ut) && n.UT < entry.ut && nodes.Recognized(n, out var step) && step.kind == "TCM");
             var dsm = plan.nodes.LastOrDefault(n => n.kind == "DSM" && n.ut > exit.ut && n.ut < entry.ut);
             double begin = Math.Max(exit.ut, dsm == null ? exit.ut : dsm.ut + 1);
             double min = Math.Max(Minimum(), Num(floorTcm)), limit = Num(maxTcm), cheapest = double.PositiveInfinity;
+            bool avoidExitBoundary = stage != null && stage.Stage == FlightStage.EscapingOrigin;
             StateVector last = default;
+            double chosenUT = 0;
+            // Prefer the pre-TCM natural patch on this leg so an existing TCM doesn't distort previews.
+            var targetSnapCheck = KspBodySnapshot.Capture(target, now);
             Vec3d? Evaluate(double ut)
             {
-                var patch = solver.flightPlan.LastOrDefault(o => o?.referenceBody != null && o.referenceBody.bodyName == plan.departure.parent && o.StartUT < ut &&
+                var patch = solver.flightPlan.FirstOrDefault(o => o?.referenceBody != null && o.referenceBody.bodyName == plan.departure.parent &&
+                    o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER && o.StartUT < ut &&
                     (o.EndUT >= ut || o.patchEndTransition == Orbit.PatchTransitionType.FINAL));
+                if (patch == null)
+                    patch = solver.flightPlan.LastOrDefault(o => o?.referenceBody != null && o.referenceBody.bodyName == plan.departure.parent && o.StartUT < ut &&
+                        (o.EndUT >= ut || o.patchEndTransition == Orbit.PatchTransitionType.FINAL));
                 if (patch == null && Ship.orbit.referenceBody.bodyName == plan.departure.parent && Ship.orbit.StartUT < ut &&
                     (Ship.orbit.EndUT >= ut || Ship.orbit.patchEndTransition == Orbit.PatchTransitionType.FINAL))
                     patch = Ship.orbit;
                 if (patch == null)
                     return null;
                 last = KspOrbitAdapter.At(patch, ut);
+                chosenUT = ut;
                 var dv = LiveTarget.AimEncounter(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, encounter);
+                // Reject candidates that do not yield a finite safe encounter Pe (e.g., pe=NaN / reversed orbit).
+                double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, last, dv, ut, encounter);
+                if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
+                    return null;
                 if (dv.Norm >= min)
                     cheapest = Math.Min(cheapest, dv.Norm);
                 return dv;
             }
-            bool ok = CourseCorrection.Select(now, begin, end, limit, min, Evaluate, out var t, out var delta, out var why, prior?.UT);
+            double EvalSens(double ut, Vec3d dv)
+            {
+                var targetSnap = KspBodySnapshot.Capture(target, ut);
+                var unit = dv.Norm > 0 ? dv.Normalized() : new Vec3d(1, 0, 0);
+                return TcmCheck.EstimateSensitivity(d =>
+                {
+                    var p = PreviewReadout.PredictedPe(targetSnap, last, dv + d * unit, ut, encounter);
+                    return p.HasValue ? p.Value : double.NaN;
+                });
+            }
+            bool ok = CourseCorrection.SelectBest(now, begin, end, limit, min, Evaluate, EvalSens, out var t, out var delta, out double sens, out bool belowMin, out var why, avoidExitBoundary);
             quotedBudget = maxTcm;
-            if (!ok && MathCompat.IsFinite(cheapest) && cheapest > limit && !why.Contains("abaixo"))
+            if (!ok && belowMin)
+            {
+                quote = MgaLoc.T("No alvo — nenhuma correção necessária.") + " " + entry.body + " (Δv < " + floorTcm + " m/s)";
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview below_floor_on_target body={entry.body} floorTcm={floorTcm}"));
+                confirmAdjustment = plan;
+                quoteUntil = now + 120;
+                return;
+            }
+            if (!ok && MathCompat.IsFinite(cheapest) && cheapest > limit)
             {
                 needed = Math.Ceiling(cheapest * 100) / 100;
                 quote = MgaLoc.T("Acima do orçamento • menor opção calculada ") + Number(cheapest, "#,0.##") + MgaLoc.T(" m/s para ") + entry.body;
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview over_budget body={entry.body} cheapest={cheapest:F3} limit={limit:F3}"));
                 return;
             }
             if (ok)
             {
-                double? pe = PreviewReadout.PredictedPe(KspBodySnapshot.Capture(target, t), last, delta, t, encounter);
+                Evaluate(t);
+                var targetSnap = KspBodySnapshot.Capture(target, t);
+                double? pe = PreviewReadout.PredictedPe(targetSnap, last, delta, t, encounter);
+                if (!pe.HasValue || !MathCompat.IsFinite(pe.Value))
+                {
+                    quote = MgaLoc.T("Fora da rota planejada. Replaneje a partir da órbita atual.");
+                    Debug.LogWarning(FormattableString.Invariant($"[MGA_PC] tcm_preview rejected_nan_pe body={entry.body} UT={t:F1} dv={delta.Norm:G5}"));
+                    return;
+                }
                 quote = "TCM " + (delta.Norm < 1 ? Speed(delta.Norm) : TotalSpeed(delta.Norm)) + MgaLoc.T(" m/s em ") + Date(t, earth) + MgaLoc.T(" • dentro do orçamento\n") + entry.body +
-                    MgaLoc.T(" • Pe alt. prevista ") + (pe.HasValue ? Alt(pe.Value, target.Radius) : MgaLoc.T("indisponível")) +
-                    MgaLoc.T(" • alvo ") + Alt(plan.encounters[entry.leg - 1].pe, target.Radius);
+                    MgaLoc.T(" • Pe alt. prevista ") + Alt(pe.Value, target.Radius) +
+                    MgaLoc.T(" • alvo ") + Alt(targetPe, target.Radius);
+                if (MathCompat.IsFinite(sens) && sens > TcmCheck.ExtremeSensitivityMPerMps)
+                    quote += "\n" + MgaLoc.T("Sensibilidade alta • 1 m/s altera Pe em ~") + Number(sens / 1e6, "0.#") + " Mm";
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview ok body={entry.body} UT={t:F1} dv={delta.Norm:G5} pe={pe.Value:F1} sens={sens:G4}"));
             }
             else
-                quote = MgaLoc.Detail(why) + MgaLoc.T(". Verifique o encontro ou replaneje.");
+            {
+                quote = live == null ? MgaLoc.T("Sem patch de encontro visível. Confirme para reconciliar os nós disponíveis.") : MgaLoc.Detail(why) + MgaLoc.T(". Verifique o encontro ou replaneje.");
+                Debug.LogWarning(FormattableString.Invariant($"[MGA_PC] tcm_preview no_solution body={entry.body} why={why} hasLive={live != null} chosenUT={chosenUT:F1}"));
+            }
             confirmAdjustment = plan;
             quoteUntil = now + 120;
         }
@@ -458,6 +595,19 @@ namespace MGA_PC.KSP
             tcm = Toggle(tcm, MgaLoc.T("Calcular TCM na saída"));
             Field(MgaLoc.T("Limiar técnico (m/s)"), ref minimum);
             Field(MgaLoc.T("Mínimo executável (m/s)"), ref floorTcm);
+            if (plan?.departure?.sequence != null && plan.departure.sequence.Length >= 2)
+            {
+                BeginHorizontal();
+                GUILayout.Label(MgaLoc.T("Etapa manual"), theme.Caption, Width(120));
+                int maxIdx = plan.departure.sequence.Length - 1;
+                if (Button(manualLegOverride.HasValue ? MgaLoc.T("Perna ") + manualLegOverride.Value + " (" + plan.departure.sequence[manualLegOverride.Value] + ")" : MgaLoc.T("Auto (detectado)")))
+                    queue.Enqueue(() =>
+                    {
+                        manualLegOverride = !manualLegOverride.HasValue ? 0 : manualLegOverride.Value >= maxIdx ? (int?)null : manualLegOverride.Value + 1;
+                        RefreshStage(Planetarium.GetUniversalTime(), true);
+                    });
+                EndHorizontal();
+            }
             if (!layoutBusy && layoutAvailable)
             {
                 BeginHorizontal();

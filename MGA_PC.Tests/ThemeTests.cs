@@ -12,6 +12,10 @@ public partial class Cases
         That(ThemeGeometry.Window("7500000"), Is.EqualTo("7500000"));
         That(ThemeGeometry.Legs("0"),Is.EqualTo(1));
         That(ThemeGeometry.Legs("99"),Is.EqualTo(5));
+        That(ThemeGeometry.ListHeight(120,300),Is.EqualTo(120));
+        That(ThemeGeometry.ListHeight(900,300),Is.EqualTo(300));
+        That(ThemeGeometry.ListHeight(0,300),Is.EqualTo(300));
+        That(ThemeGeometry.ListHeight(900,10),Is.EqualTo(ThemeGeometry.MinList));
         for(int count=0;count<=4;count++)
         {
             var node=new ConfigNode();

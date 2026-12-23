@@ -53,10 +53,46 @@ namespace MGA_PC.KSP
         ManeuverNode[] replacing;
         Vector3d[] replaceVectors;
         double[] replaceTimes;
+        StageReport currentStage;
+        int? manualLegOverride;
+        string lastStageSummary = "", stageLabel = "";
+        NodeChain.ReconcileResult lastReconcile;
+        StageReport RefreshStage(double now, bool logIfChanged = true)
+        {
+            var v = Ship;
+            if (v?.orbit == null || v.mainBody == null || plan?.departure?.sequence == null || plan.departure.epochs == null)
+            {
+                currentStage = null;
+                return null;
+            }
+            var liveNodes = nodes.Active(plan) ? nodes.SnapshotLiveNodes(now) :
+                (v.patchedConicSolver?.maneuverNodes ?? new System.Collections.Generic.List<ManeuverNode>())
+                .Where(n => n != null)
+                .Select(n => new StageNodeSnapshot(n.UT, false, n.DeltaV.magnitude))
+                .ToArray();
+            var s = KspOrbitAdapter.At(v.orbit, now);
+            double radialSpeed = s.R.Norm > 0 ? s.R.Normalized().Dot(s.V) : 0;
+            double apoR = v.orbit.eccentricity < 1 ? v.orbit.ApR : -1;
+            double periR = v.orbit.PeR;
+            double parkingR = plan.CircleRadius > 0 ? plan.CircleRadius : (plan.parkingRadius > 0 ? plan.parkingRadius : 0);
+            var report = StageDetector.Reconcile(plan, v.mainBody.bodyName, v.mainBody.referenceBody?.bodyName,
+                now, v.orbit.eccentricity, apoR, periR, v.mainBody.sphereOfInfluence, radialSpeed,
+                parkingR, liveNodes, manualLegOverride);
+            currentStage = report;
+            if (logIfChanged && report.Summary != lastStageSummary)
+            {
+                lastStageSummary = report.Summary;
+                Debug.Log("[MGA_PC] " + report.Summary);
+            }
+            return report;
+        }
         void Request(bool adjust, bool all)
         {
             if (Busy || work != null || Time.realtimeSinceStartup - lastClick < .5f)
+            {
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] request skipped busy={Busy} work={work != null} adjust={adjust} all={all}"));
                 return;
+            }
             var v = Ship;
             if (v == null || v.orbit == null || v.patchedConicSolver == null || plan == null || v.id.ToString() != boundId)
                 throw new InvalidOperationException("Aguarde a nave ativa.");
@@ -64,6 +100,7 @@ namespace MGA_PC.KSP
             if (!(limit > 0 && MathCompat.IsFinite(limit) && lower >= 0 && lower <= limit && threshold >= 0 && threshold <= limit && threshold <= 10))
                 throw new ArgumentException("Revise orçamento, mínimo e limiar técnico.");
             lastClick = Time.realtimeSinceStartup;
+            lastReconcile = null;
             var current = plan;
             var existing = v.patchedConicSolver.maneuverNodes.ToArray();
             if (Flow.LogApply(all, adjust, replacePlan == plan))
@@ -103,25 +140,32 @@ namespace MGA_PC.KSP
             bool correction = tcm;
             nodes.TcmBudget = limit;
             nodes.MinBurnable = lower;
+            int patchLimit = Math.Min(6, (int)GameSettings.CONIC_PATCH_LIMIT);
             operation = () =>
             {
                 if (plan != current || Ship != v || v.patchedConicSolver == null)
                     throw new InvalidOperationException("Plano ou nave mudou");
                 double now = Planetarium.GetUniversalTime();
+                nodes.AlignFrame(current);
                 var frozen = KspOrbitAdapter.At(v.orbit, now);
-                Debug.Log(FormattableString.Invariant($"[MGA_PC] frozen UT={now:R} packed={v.packed}"));
+                var stage = RefreshStage(now, true);
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] frozen UT={now:R} packed={v.packed} stage={stage?.Stage.ToString() ?? "none"} leg={stage?.LegIndex ?? -1}"));
                 if (adjust)
                 {
-                    var state = ReviewNow(now);
-                    Debug.Log($"[MGA_PC] TCM beforeWarp={existing.Length} packedCount={v.patchedConicSolver.maneuverNodes.Count} state={state}");
-                    if (state != reviewed)
-                        throw new InvalidOperationException(state == ReviewAction.Missed ? ReviewPolicy.Missed : "Os nós mudaram. Calcule novamente para confirmar.");
-                }
-                if (adjust && current.departure.ut <= now)
-                {
-                    // Already airborne: reconstruct the remaining leg from the live orbit.
-                    nodes.Adjust(current, threshold, true);
-                    return;
+                    Debug.Log(FormattableString.Invariant($"[MGA_PC] TCM/Resync beforeWarp={existing.Length} packedCount={v.patchedConicSolver.maneuverNodes.Count} {stage?.Summary ?? "stage=none"}"));
+                    if (stage != null && stage.NeedsReplan)
+                        throw new InvalidOperationException(stage.Stage == FlightStage.MissedEjection ? ReviewPolicy.Missed : MgaLoc.T("Fora da rota planejada. Replaneje a partir da órbita atual."));
+                    if (stage != null && stage.Stage != FlightStage.PreEjection)
+                    {
+                        lastReconcile = nodes.Reconcile(current, stage, threshold, limit, true, patchLimit);
+                        RefreshStage(Planetarium.GetUniversalTime(), true);
+                        return;
+                    }
+                    if (stage == null && current.departure.ut <= now)
+                    {
+                        nodes.Adjust(current, threshold, true);
+                        return;
+                    }
                 }
                 if (!adjust && !all && existing.Length > 0)
                 {
@@ -132,22 +176,53 @@ namespace MGA_PC.KSP
                 {
                     var seq = current.departure.sequence.Select(name => KspBodySnapshot.Capture(FlightGlobals.Bodies.Single(b => b.bodyName == name), now)).ToArray();
                     var children = current.Brake == null ? null : FlightGlobals.Bodies.Where(b => b != null && b.orbit != null && b.referenceBody != null && b.referenceBody.bodyName == seq.Last().Name && b != b.referenceBody).Select(b => KspBodySnapshot.Capture(b, now)).ToArray();
-                    long refitStart=Search.SearchPerf.Now;
+                    long refitStart = Search.SearchPerf.Now;
                     var revised = Search.SelectedRoute.Refit(current, seq, frozen, children,
                         line => Debug.Log("[MGA_PC] " + line));
                     refit = Json.Number(revised.gateCResidual);
-                    Debug.Log(FormattableString.Invariant($"[MGA_PC] selectedRefit residual={revised.gateCResidual:R} refitMs={Search.SearchPerf.Ms(Search.SearchPerf.Now-refitStart):F2}"));
+                    Debug.Log(FormattableString.Invariant($"[MGA_PC] selectedRefit residual={revised.gateCResidual:R} refitMs={Search.SearchPerf.Ms(Search.SearchPerf.Now - refitStart):F2}"));
 
                     if (adjust)
                     {
-                        nodes.UpdateDeparture(current, revised, threshold);
+                        bool tryUpdate = v.patchedConicSolver.maneuverNodes.Count > 0 && nodes.Active(current) &&
+                            nodes.Schedule != null && nodes.Schedule.Length > 0 && nodes.Schedule[0].kind == "Ejection";
+                        if (tryUpdate)
+                        {
+                            try
+                            {
+                                nodes.UpdateDeparture(current, revised, threshold);
+                                RefreshStage(Planetarium.GetUniversalTime(), true);
+                                return;
+                            }
+                            catch (Exception updateEx)
+                            {
+                                // Pre-ejection off-rails drift exceeded the small in-place edit guard:
+                                // cleanly rebuild the remaining chain from the refitted departure.
+                                Debug.LogWarning("[MGA_PC] pre-ejection update fallback to rebuild: " + updateEx.Message);
+                            }
+                        }
+                        current.brakeOptions = revised.brakeOptions;
+                        current.arrivalMu = revised.arrivalMu;
+                        current.directCapture = revised.directCapture;
+                        current.departure = revised.departure;
+                        current.altitudes = revised.altitudes;
+                        current.nodes = revised.nodes;
+                        current.boundaries = revised.boundaries;
+                        current.encounters = revised.encounters;
+                        current.gateCResidual = revised.gateCResidual;
+                        current.iterations = revised.iterations;
+                        nodes.Stop();
+                        foreach (var old in v.patchedConicSolver.maneuverNodes.ToArray())
+                            if (old != null) old.RemoveSelf();
+                        nodes.Apply(current, true, correction, threshold);
+                        RefreshStage(Planetarium.GetUniversalTime(), true);
                         return;
                     }
                     current.brakeOptions = revised.brakeOptions;
                     current.arrivalMu = revised.arrivalMu;
                     current.directCapture = revised.directCapture;
                     current.departure = revised.departure;
-                    current.altitudes=revised.altitudes;
+                    current.altitudes = revised.altitudes;
                     current.nodes = revised.nodes;
                     current.boundaries = revised.boundaries;
                     current.encounters = revised.encounters;
@@ -156,12 +231,12 @@ namespace MGA_PC.KSP
                 }
                 if (all && existing.Length > 0)
                 {
-                    if (!existing.SequenceEqual(v.patchedConicSolver.maneuverNodes) || existing.Where((n, i) => n == null || n.UT != times[i] || (n.DeltaV - expected[i]).magnitude > 1e-6).Any())
+                    if (!adjust && (!existing.SequenceEqual(v.patchedConicSolver.maneuverNodes) || existing.Where((n, i) => n == null || n.UT != times[i] || (n.DeltaV - expected[i]).magnitude > 1e-6).Any()))
                         throw new InvalidOperationException("Nós alterados durante warp. Confirme novamente.");
                     current.departure.Check(v.vesselName, v.mainBody.bodyName, v.mainBody.referenceBody.bodyName, now, v.mainBody.gravParameter, v.mainBody.sphereOfInfluence);
                     nodes.Stop();
                     foreach (var old in existing)
-                        old.RemoveSelf();
+                        if (old != null) old.RemoveSelf();
                 }
                 nodes.Apply(current, all, correction, threshold);
             };
@@ -172,7 +247,7 @@ namespace MGA_PC.KSP
             }
             catch (Exception e) { reason = e.Message; }
             int index = RailIndex;
-            float rate = index < 0 ? 1 : TimeWarp.fetch.warpRates[index];
+            float rate = index < 0 || TimeWarp.fetch?.warpRates == null ? 1 : TimeWarp.fetch.warpRates[index];
             if (reason == null && Imminent(v, current, rate)) reason = "imminent maneuver";
             warp.Begin(reason, Rate, index, rate);
             Debug.Log("[MGA_PC] " + (warpInfo = warp.Message));
@@ -217,9 +292,18 @@ namespace MGA_PC.KSP
                     Debug.LogWarning("[MGA_PC] " + (warpInfo = warp.Message));
                 if (warp.TimedOut)
                 {
-                    Finish(false);
-                    Fail(new InvalidOperationException(MgaLoc.T("Warp instável. Entre em trilhos e tente novamente.")));
-                    return;
+                    if (adjusting)
+                    {
+                        // Degrade gracefully when warp cannot engage (e.g., right after load or BetterTimeWarp).
+                        Debug.LogWarning("[MGA_PC] " + (warpInfo = warp.Message + " (continuing unpacked for resync)"));
+                        warp.Finish(AtRequestedRate, false, Rate);
+                    }
+                    else
+                    {
+                        Finish(false);
+                        Fail(new InvalidOperationException(MgaLoc.T("Warp instável. Entre em trilhos e tente novamente.")));
+                        return;
+                    }
                 }
                 var run = operation;
                 operation = null;
@@ -394,6 +478,11 @@ namespace MGA_PC.KSP
             selected = 0;
             tab = 0;
             message = "";
+            currentStage = null;
+            manualLegOverride = null;
+            lastStageSummary = "";
+            stageLabel = "";
+            lastReconcile = null;
             via.Clear();
             ResetView();
         }
@@ -413,8 +502,19 @@ namespace MGA_PC.KSP
                 return;
             }
             if (!refresh && scenario == current && revision == current.Revision && id == boundId && (layoutShip == null || layoutShip == vessel))
+            {
+                if (nodes.RebindPending && restored != null && vessel.patchedConicSolver.maneuverNodes.Count > 0)
+                {
+                    double nowRetry = Planetarium.GetUniversalTime();
+                    nodes.Rebind(restored, vessel, id, nowRetry);
+                    var retryStage = RefreshStage(nowRetry, true);
+                    review = restored.tracked != null && retryStage != null && retryStage.Stage == FlightStage.PreEjection && retryStage.ResidualOrEditedNodes;
+                    InvalidateCards();
+                    Debug.Log(FormattableString.Invariant($"[MGA_PC] bind deferred_rebind_done vessel={id} liveNodes={vessel.patchedConicSolver.maneuverNodes.Count} {retryStage?.Summary ?? "stage=none"}"));
+                }
                 return;
-            if (scenario == current && revision == current.Revision)
+            }
+            if (!refresh && !nodes.RebindPending && scenario == current && revision == current.Revision)
                 current.Store.Put(Snapshot());
             CancelOld();
             refresh = false;
@@ -422,9 +522,20 @@ namespace MGA_PC.KSP
             revision = current.Revision;
             boundId = id;
             systemKey = FlightExport.Version + "/" + Application.unityVersion + "/" + string.Join("|", FlightGlobals.Bodies.Select(b => b.bodyName + "@" + Json.Number(b.gravParameter) + "@" + Json.Number(b.Radius)));
+            var rates = TimeWarp.fetch?.warpRates;
+            int lowIdx = WarpSession.Lowest(rates);
+            string ratesInfo = rates == null ? "null" : rates.Length + " lowest=" + (lowIdx < 0 ? "none" : rates[lowIdx].ToString("G", System.Globalization.CultureInfo.InvariantCulture) + "x");
             var m = current.Store.Find(id);
-            if (m == null || m.system != systemKey)
+            if (m == null)
+            {
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] bind vessel={id} body={vessel.mainBody?.bodyName ?? "?"} memory=none warpRates={ratesInfo}"));
                 return;
+            }
+            if (m.system != systemKey)
+            {
+                Debug.LogWarning(FormattableString.Invariant($"[MGA_PC] bind vessel={id} memory=system_mismatch saved={m.system} current={systemKey} warpRates={ratesInfo}"));
+                return;
+            }
             restored = m;
             if (m.positioned)
             {
@@ -465,6 +576,15 @@ namespace MGA_PC.KSP
             if (m.via != null)
                 via.UnionWith(m.via);
             cachedResults = m.results;
+            // Before a cached result may stand in for tracked: turn saved plans into the live axes.
+            try
+            {
+                nodes.AlignMemory(m);
+                foreach (var result in cachedResults ?? new FlightPlan[0])
+                    if (result?.departure != null)
+                        nodes.AlignFrame(result);
+            }
+            catch (Exception e) { Debug.LogWarning("[MGA_PC] bind " + e.Message); }
             summaries = m.summaries;
             if (cachedResults != null && cachedResults.Length > 0)
             {
@@ -488,9 +608,12 @@ namespace MGA_PC.KSP
             if (m.verified)
                 ManualEjection.RestoreChecks(vessel);
             nodes.Rebind(m, vessel, id, Planetarium.GetUniversalTime());
-            review = m.tracked != null;
+            var boundStage = RefreshStage(Planetarium.GetUniversalTime(), true);
+            // Keep Fly/Resync directly accessible when a saved plan reconciles cleanly or is already in flight.
+            review = m.tracked != null && boundStage != null && boundStage.Stage == FlightStage.PreEjection && boundStage.ResidualOrEditedNodes;
             InvalidateCards();
             message = MgaLoc.T("Sessão restaurada. Confira o plano e os nós.");
+            Debug.Log(FormattableString.Invariant($"[MGA_PC] bind restored vessel={id} tab={tab} results={cachedResults?.Length ?? 0} tracked={m.tracked != null} liveNodes={vessel.patchedConicSolver.maneuverNodes.Count} review={review} rebindPending={nodes.RebindPending} warpRates={ratesInfo} {boundStage?.Summary ?? "stage=none"}"));
         }
     }
 }

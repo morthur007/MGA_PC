@@ -83,10 +83,15 @@ namespace MGA_PC.KSP
         public static Vector3d operator -(Vector3d a, Vector3d b) => new(a.x - b.x, a.y - b.y, a.z - b.z);
         public static Vector3d From(Vec3d v) => new(v.X, v.Y, v.Z);
     }
+    public sealed class FlightCtrlState
+    {
+        public float mainThrottle;
+    }
     public record ModuleEngines(bool isOperational, bool EngineIgnited, double realIsp, double maxThrust, double thrustPercentage);
     public record Vessel(Orbit orbit, IdealSolver patchedConicSolver)
     {
         public bool packed => true;
+        public FlightCtrlState ctrlState { get; } = new();
         public string vesselName => "ideal";
         public T[] FindPartModulesImplementing<T>() => Array.Empty<T>();
         public double GetTotalMass() => 1;
@@ -102,7 +107,7 @@ namespace MGA_PC.KSP
             FINAL, MANEUVER, ENCOUNTER
         }
         public PatchTransitionType patchStartTransition => post ? PatchTransitionType.MANEUVER : PatchTransitionType.ENCOUNTER;
-        public PatchTransitionType patchEndTransition => PatchTransitionType.ENCOUNTER;
+        public PatchTransitionType patchEndTransition { get; init; } = PatchTransitionType.ENCOUNTER;
         public double eccentricity { get; init; } = 1.2;
         public double epoch => EndUT; public double meanAnomalyAtEpoch => 0; public double meanMotion => 1; public double period { get; init; } = 1000;
         public double inclination => 0;

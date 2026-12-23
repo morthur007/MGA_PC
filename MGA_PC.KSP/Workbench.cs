@@ -18,12 +18,14 @@ namespace MGA_PC.KSP
         static string[] Captures = { MgaLoc.T("Passagem"), MgaLoc.T("Circular baixa"), MgaLoc.T("Elíptica (mín. Δv)"), MgaLoc.T("Circular alta") };
         static string[] Orders = { MgaLoc.T("Menor Δv total"), MgaLoc.T("Menor Δv ida"), MgaLoc.T("Mais rápida") };
         static string[] Headings = { MgaLoc.T("Ida + flybys"), MgaLoc.T("Chegada"), MgaLoc.T("Total (m/s)"), MgaLoc.T("Duração") };
-        static readonly Color Cyan=MgaTheme.Hex(0x3ca7c7), Green=MgaTheme.Hex(0x4bd18a),
-            Amber=MgaTheme.Hex(0xe6b35a), Red=MgaTheme.Hex(0xe97272);
+        // Meaning only: Tint maps these to the OK, warning and error styles.
+        static readonly Color Plain=Color.white, Green=Color.green, Amber=Color.yellow, Red=Color.red;
         bool quoteVisible, confirmVisible, compactLayout;
         bool minimized, advanced, wide, clean, pick, chooseWindow, customVia, previewMoon = true, review, focusBest, searched, failure, adjusting, full;
         int sort, liveCount, shown;
         float openedAt, searchAt = -1;
+        // Heights measured on Repaint and applied on the next Layout.
+        float maxHeight, bodyHeight, listContent, listHeight, listChrome = 400; // first-frame estimate
         string title = "", notice = "", refit = "", badge = "", progress = "", block = "", warning = "", moonBlock = "";
         string[] destinationNames = Array.Empty<string>();
         CelestialBody[] family = Array.Empty<CelestialBody>(), destinations = Array.Empty<CelestialBody>();
@@ -75,6 +77,9 @@ namespace MGA_PC.KSP
             searchAt = -1;
             asked = null;
             pendingJob = null;
+            displayedRate = -1;
+            displayedPacked = false;
+            applyDisplay = null;
             tick = -1;
             failure = minimized = advanced = wide = clean = pick = chooseWindow = customVia = autoSelect = review = focusBest = searched = false;
             previewMoon = true;
@@ -178,7 +183,7 @@ namespace MGA_PC.KSP
             title = Current?.Route ?? (destinations.Length > 0 ? origin.bodyName + " → " + destinationNames[to % destinations.Length] : MgaLoc.T("Escolha uma órbita"));
             if (title.Length > 48)
                 title = title.Substring(0, 20) + " … " + title.Substring(title.Length - 22);
-            badge = tracking ? MgaLoc.T("Estação de rastreamento") : TimeWarp.CurrentRate.ToString("0.#", CultureInfo.InvariantCulture) + "x   •   " + (total > 0 ? MgaLoc.T("Plano ativo • ") + total + MgaLoc.T(" nós") : MgaLoc.T("Sem plano ativo"));
+            badge = tracking ? MgaLoc.T("Estação de rastreamento") : TimeWarp.CurrentRate.ToString("0.#", CultureInfo.InvariantCulture) + "x     " + (total > 0 ? MgaLoc.T("Plano ativo • ") + total + MgaLoc.T(" nós") : MgaLoc.T("Sem plano ativo"));
             if(review && !tracking) badge=Flow.ReviewBadge;
             int index = RailIndex;
             bool packed = layoutAvailable && layoutShip.packed;
@@ -220,9 +225,8 @@ namespace MGA_PC.KSP
             }
             if (!minimized)
                 ReadFlight(now);
-            fullTitle="MGA_PC  <color=#8393A0>/</color>  " + title.Replace("<","‹");
-            shortTitle="MGA_PC   •   "+badge;
-            flyBadge=badge+(plan?.Brake==null?"":MgaLoc.T("  •  Freio ")+plan.selectedMoon);
+            fullTitle="MGA_PC: " + title;
+            flyBadge=badge+(plan?.Brake==null?"":"\n"+MgaLoc.T("  •  Freio ").TrimStart(' ','•')+plan.selectedMoon);
             CacheSteps();
             if(advanced) CacheDiagnostics();
         }
@@ -240,11 +244,11 @@ namespace MGA_PC.KSP
         }
         void Primary(string text, Action run)
         {
-            var style = !GUI.enabled ? theme.Disabled : replacePlan != null && replacePlan==plan && tab==1 ? theme.Danger : theme.Main;
+            var style = replacePlan != null && replacePlan==plan && tab==1 ? theme.Danger : theme.Main;
             if (GUILayout.Button(text,style,ExpandWidth(true)))
                 queue.Enqueue(run);
         }
-        string fullTitle, shortTitle, flyBadge;
+        string fullTitle = "MGA_PC", flyBadge;
         string originDisplay, destinationDisplay, windowDisplay, applyDisplay, warpDisplay;
         string lastOrigin, lastDestination, lastWindow, lastCode;
         string[] scheduleLabels=Array.Empty<string>();
@@ -257,10 +261,16 @@ namespace MGA_PC.KSP
             destinationDisplay=MgaLoc.T("Destino • ")+b;
             windowDisplay=MgaLoc.T("Janela • ")+WindowName();
         }
+        FlightNode[] orderedSteps=Array.Empty<FlightNode>();
+        static readonly Comparison<FlightNode> ByUT=(a,b)=>a.ut.CompareTo(b.ut);
         void CacheSteps()
         {
             var list=nodes.Schedule;
             if(!Flow.ShowFlight(review) || !canAdjust || list==null) {scheduleLabels=Array.Empty<string>();return;}
+            if(orderedSteps.Length!=list.Length) orderedSteps=new FlightNode[list.Length];
+            Array.Copy(list,orderedSteps,list.Length);
+            Array.Sort(orderedSteps,ByUT);
+            list=orderedSteps;
             if(scheduleLabels.Length!=list.Length) scheduleLabels=new string[list.Length];
             nextIndex=Array.FindIndex(list,x=>x.ut>currentSecond);
             if(nextIndex<0) nextIndex=list.Length;
@@ -268,33 +278,54 @@ namespace MGA_PC.KSP
             {
                 var step=list[i];
                 string state=i<nextIndex ? MgaLoc.T("Passada") : i==nextIndex ? MgaLoc.T("Próxima") : MgaLoc.T("Pendente");
-                scheduleLabels[i]=state+"   •   "+NodeName(step.kind,step.body,plan?.selectedMoon)+"   •   "+Date(step.ut,earth);
+                scheduleLabels[i]=state+":   "+NodeName(step.kind,step.body,plan?.selectedMoon)+"     "+Date(step.ut,earth);
             }
+        }
+        // Decided once per Layout pass so every later event sees the same controls and heights.
+        void PlanLayout()
+        {
+            compactLayout = !minimized && tab==0 && !advanced && !pick && !chooseWindow && !grid && !review &&
+                !failure && notice.Length==0 && moonBlock.Length==0 && maxHeight>=ThemeGeometry.Height && !ThemeGeometry.Warn(ThemeGeometry.Legs(legs));
+            listHeight = ThemeGeometry.ListHeight(listContent, maxHeight - theme.Window.padding.vertical - listChrome);
         }
         void Draw(int id)
         {
-            if (!minimized)
-                GUILayout.Label(fullTitle,theme.Title);
+            BeginVertical();
+            try { DrawBody(); }
+            finally
+            {
+                EndVertical();
+                if (Event.current.type == EventType.Repaint)
+                {
+                    bodyHeight = GUILayoutUtility.GetLastRect().height;
+                    // Everything except the route viewport.
+                    if (compactLayout && ranked != null && ranked.Length > 1)
+                        listChrome = bodyHeight - listHeight;
+                }
+            }
+        }
+        void DrawBody()
+        {
             BeginHorizontal();
-            GUILayout.Label(minimized ? shortTitle : badge,theme.Caption,Height(29));
-            if (Button(minimized ? MgaLoc.T("Abrir") : MgaLoc.T("Recolher"), Width(76)))
+            GUILayout.Label(badge,theme.Caption,Height(29));
+            if (Narrow(minimized ? MgaLoc.T("Abrir") : MgaLoc.T("Recolher"), 76))
                 queue.Enqueue(() => minimized = !minimized);
-            if (Button("×", Width(30)))
+            if (Narrow("×", 30))
             {
                 open = false;
                 if (button != null)
                     button.SetFalse(false);
             }
             EndHorizontal();
-            GUI.DragWindow(new Rect(0, 0, window.width-138, minimized ? 48 : 28));
+            // The buttons above consume their own clicks first.
+            GUI.DragWindow(new Rect(0, 0, window.width, theme.Window.padding.top + 29));
             if (minimized)
                 return;
             Rule();
             int desired = Toolbar(tab, Tabs);
             if (desired != tab && !layoutBusy && work == null)
                 queue.Enqueue(() => GoTab(desired));
-            bool compact = compactLayout = tab==0 && !advanced && !pick && !chooseWindow && !grid && !review &&
-                !failure && notice.Length==0 && moonBlock.Length==0 && window.height>=ThemeGeometry.Height && !ThemeGeometry.Warn(ThemeGeometry.Legs(legs));
+            bool compact = compactLayout;
             if (!compact) scroll = BeginScrollView(scroll, false, false, ExpandHeight(true));
             try
             {
@@ -315,7 +346,6 @@ namespace MGA_PC.KSP
                         Fly();
                 }
                 finally { GUI.enabled = enabledBefore; }
-                if (compact && (ranked == null || ranked.Length <= 1)) FlexibleSpace();
                 Link(advanced ? MgaLoc.T("−  Avançado / Diagnóstico") : MgaLoc.T("+  Avançado / Diagnóstico"), () => advanced = !advanced,theme.Drawer);
                 if (advanced)
                 {
@@ -367,7 +397,7 @@ namespace MGA_PC.KSP
             if (tab == 0)
             {
                 BeginHorizontal();
-                if (Button(MgaLoc.T("Ir para Voar"),Width(130),Height(38))) queue.Enqueue(()=>GoTab(2));
+                if (Narrow(MgaLoc.T("Ir para Voar"),130)) queue.Enqueue(()=>GoTab(2));
                 if (destinations.Length > 0 && family.Contains(origin))
                     Primary(grid ? MgaLoc.T("Gerar mapa de partidas") : Flow.Action(ScreenState.Start, 0, false), () => Planner(true));
                 else
@@ -391,9 +421,9 @@ namespace MGA_PC.KSP
             else
             {
                 BeginHorizontal();
-                if(Button(MgaLoc.T("Planejar"),Width(70))) queue.Enqueue(()=>GoTab(0));
-                if(Button(MgaLoc.T("Inspecionar"),Width(83))) queue.Enqueue(()=>GoTab(1));
-                if(liveCount>0 && GUILayout.Button(MgaLoc.T("Limpar nós"),theme.Danger,Width(78))) queue.Enqueue(()=>clear=true);
+                if(Narrow(MgaLoc.T("Planejar"),70)) queue.Enqueue(()=>GoTab(0));
+                if(Narrow(MgaLoc.T("Inspecionar"),83)) queue.Enqueue(()=>GoTab(1));
+                if(liveCount>0 && GUILayout.Button(MgaLoc.T("Limpar nós"),theme.Danger,ExpandWidth(false))) queue.Enqueue(()=>clear=true);
                 FlyFooter();
                 EndHorizontal();
             }
@@ -428,7 +458,7 @@ namespace MGA_PC.KSP
             BeginHorizontal();
             if (replacePlan == plan)
                 Link(MgaLoc.T("Cancelar"), ResetActions);
-            else if (Button(MgaLoc.T("Planejar"),Width(130))) queue.Enqueue(()=>GoTab(0));
+            else if (Narrow(MgaLoc.T("Planejar"),130)) queue.Enqueue(()=>GoTab(0));
             Primary(applyDisplay, ApplyAll);
             EndHorizontal();
         }
@@ -482,7 +512,11 @@ namespace MGA_PC.KSP
                 return;
             }
             bool many=compactLayout && ranked.Length>1;
-            if(many) routeScroll=BeginScrollView(routeScroll,false,false,MinHeight(157),ExpandHeight(true));
+            if(many)
+            {
+                routeScroll=BeginScrollView(routeScroll,false,false,Height(listHeight));
+                BeginVertical();
+            }
             BeginHorizontal();
             BeginVertical();
             for (int i = 0; i < Math.Min(shown, ranked.Length); i++)
@@ -530,7 +564,14 @@ namespace MGA_PC.KSP
             EndHorizontal();
             if (shown < ranked.Length)
                 Link(MgaLoc.T("Ver mais rotas"), () => shown += 6);
-            if(many) EndScrollView();
+            if(many)
+            {
+                EndVertical();
+                // The natural height of the list, with room for margins so no idle scrollbar appears.
+                if(Event.current.type==EventType.Repaint)
+                    listContent=GUILayoutUtility.GetLastRect().height+theme.Skin.scrollView.padding.vertical+8;
+                EndScrollView();
+            }
         }
         void NextClean()
         {

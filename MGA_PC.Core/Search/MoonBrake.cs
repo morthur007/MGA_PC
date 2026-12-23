@@ -19,6 +19,7 @@ namespace MGA_PC.Search
         public double EllipseSaving => DirectEllipticalCaptureDv - MoonAssistedEllipticalCaptureDv;
         public double CircularSaving => DirectLowCircularDv - MoonAssistedLowCircularDv;
         public bool Ballistic => CaptureDv == 0;
+        internal BrakePlan Copy() => (BrakePlan)MemberwiseClone();
     }
     public static class MoonBrake
     {
@@ -54,6 +55,41 @@ namespace MGA_PC.Search
             if (LambertIzzo.Single(from.R, target, m.CentralMu, p.EntryUT - ut, out var arc, from.R.Cross(target).Z < 0) != SolverStatus.Success)
                 throw new ArithmeticException("Mira lunar indisponível");
             return arc.V0 - from.V;
+        }
+        // Retarget only fixes the entry point and time, so a drifted arrival changes
+        // the periapsis. Trim the impulse (minimum norm) until the pass is at goalPe.
+        public static bool TryRetargetPe(StateVector from, double ut, BodySnapshot m, BrakePlan p,
+            double floor, double goalPe, out Vec3d burn, out double pe, out int iterations)
+        {
+            const double h = 1e-3, tolerance = 1;
+            burn = Retarget(from, ut, m, p);
+            iterations = 0;
+            double duration = p.MoonPeUT - ut;
+            double Pe(Vec3d dv) =>
+                LunarPolicy.Find(m, new StateVector(from.R, from.V + dv), ut, duration)?.PeR ?? double.NaN;
+            pe = Pe(burn);
+            for (; iterations < 20 && MathCompat.IsFinite(pe) && Abs(pe - goalPe) > tolerance; iterations++)
+            {
+                var g = new Vec3d(
+                    (Pe(burn + new Vec3d(h, 0, 0)) - Pe(burn - new Vec3d(h, 0, 0))) / (2 * h),
+                    (Pe(burn + new Vec3d(0, h, 0)) - Pe(burn - new Vec3d(0, h, 0))) / (2 * h),
+                    (Pe(burn + new Vec3d(0, 0, h)) - Pe(burn - new Vec3d(0, 0, h))) / (2 * h));
+                if (!(g.NormSq > 0 && MathCompat.IsFinite(g.NormSq)))
+                    break;
+                var step = (goalPe - pe) / g.NormSq * g;
+                double scale = 1, trial = double.NaN;
+                for (; scale > 1e-3; scale *= .5)
+                {
+                    trial = Pe(burn + scale * step);
+                    if (Abs(trial - goalPe) < Abs(pe - goalPe))
+                        break;
+                }
+                if (!(Abs(trial - goalPe) < Abs(pe - goalPe)))
+                    break;
+                burn += scale * step;
+                pe = trial;
+            }
+            return pe > floor && Abs(pe - goalPe) <= tolerance;
         }
         // Time to the next periapsis on the inbound branch.
         static double UntilPe(StateVector s, double mu, double pe)

@@ -70,10 +70,10 @@ namespace MGA_PC.KSP
             if (!inspect && (capture == 3 || capture==1))
             {
                 BeginHorizontal();
-                GUILayout.Label(MgaLoc.T("Altitude (km)"),theme.Caption,Width(77));
+                GUILayout.Label(MgaLoc.T("Altitude (km)"),theme.Prefix);
                 var previous=parkingKm;
                 parkingKm=TextField(parkingKm);
-                if(GUILayout.Button(capture==3?MidHint:AutoHint,theme.Neutral,Width(62))) parkingKm="0";
+                if(GUILayout.Button(capture==3?MidHint:AutoHint,theme.Compact,MinWidth(62))) parkingKm="0";
                 if(previous!=parkingKm && !Busy) queue.Enqueue(ResetSearch);
                 EndHorizontal();
                 if(destinations.Length>0)
@@ -199,7 +199,7 @@ namespace MGA_PC.KSP
             Table(captureColumns); Table(ellipseValues); Table(circularValues);
             Label(altitudes);
             GUILayout.Label(clearanceLabel,theme.Caption);
-            Tint(aimLabel,Green);
+            Label(aimLabel);
             Label(circularLabel);
             Tint(savingsLabel,plan.ArrivalSaving(shown)>1?Green:Amber);
             Label(appliedMode);

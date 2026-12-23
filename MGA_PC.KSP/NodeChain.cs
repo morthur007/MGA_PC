@@ -193,6 +193,7 @@ namespace MGA_PC.KSP
                         if (plan.nodes.Skip(1).Any(n => n.ut < plan.encounters[0].ut))
                             throw new ArgumentException("TCM requer primeira perna balística");
                         var target = FlightGlobals.Bodies.Single(b => b.bodyName == plan.encounters[0].body);
+                        AlignFrame(plan);
                         var entry = plan.boundaries.First(b => b.side == "entry");
                         var origin = KspBodySnapshot.Capture(v.orbit.referenceBody, end);
                         var solar = new StateVector(origin.Epoch.R + state.R, origin.Epoch.V + state.V);
@@ -363,6 +364,7 @@ namespace MGA_PC.KSP
             var originalOrbit = ship.orbit;
             double ut = Planetarium.GetUniversalTime();
             var reference = KspOrbitAdapter.At(originalOrbit, ut);
+            AlignFrame(source);
             var n = Correct(scheduled[next]);
             var patch = ship.patchedConicSolver.flightPlan.LastOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == n.body && o.StartUT <= n.ut && (o.EndUT >= n.ut || o.patchEndTransition == Orbit.PatchTransitionType.FINAL));
             if (patch == null || n.ut <= Planetarium.GetUniversalTime() || n.ut <= owned.Last().UT)

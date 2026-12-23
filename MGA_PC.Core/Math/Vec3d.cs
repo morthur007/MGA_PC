@@ -26,6 +26,7 @@ namespace MGA_PC
         public static Vec3d operator +(Vec3d a, Vec3d b) => new Vec3d(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
         public static Vec3d operator -(Vec3d a, Vec3d b) => a + (-1) * b;
         public static Vec3d operator *(double s, Vec3d a) => new Vec3d(s * a.X, s * a.Y, s * a.Z);
+        public static Vec3d operator *(Vec3d a, double s) => new Vec3d(s * a.X, s * a.Y, s * a.Z);
         public static Vec3d operator /(Vec3d a, double s) => (1 / s) * a;
     }
 }

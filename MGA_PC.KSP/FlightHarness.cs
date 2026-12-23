@@ -92,7 +92,6 @@ namespace MGA_PC.KSP
                 ApplicationLauncher.Instance.RemoveModApplication(button);
             if (icon != null)
                 Destroy(icon);
-            theme?.Dispose();
             theme = null;
             if (map != null)
                 Destroy(map);
@@ -112,12 +111,9 @@ namespace MGA_PC.KSP
         }
         void Update()
         {
-            var font = HighLogic.Skin == null ? null : HighLogic.Skin.font;
-            if (theme == null || theme.Typeface != font)
-            {
-                theme?.Dispose();
-                theme = new MgaTheme(font);
-            }
+            var skin = HighLogic.Skin;
+            if (skin != null && (theme == null || theme.Skin != skin))
+                theme = new MgaTheme(skin);
             if (button == null && ApplicationLauncher.Ready && ApplicationLauncher.Instance != null)
                 button = ApplicationLauncher.Instance.AddModApplication(() => open = true, () => open = false, null, null, null, null, ApplicationLauncher.AppScenes.FLIGHT | ApplicationLauncher.AppScenes.MAPVIEW | ApplicationLauncher.AppScenes.TRACKSTATION, icon);
             try
@@ -182,18 +178,30 @@ namespace MGA_PC.KSP
             float scale = Mathf.Min(Mathf.Clamp(GameSettings.UI_SCALE,.75f,2f),Screen.width/widthNeeded);
             if (scale <= 0) return;
             var matrix = GUI.matrix;
+            var skin = GUI.skin;
+            maxHeight = Mathf.Min(wide ? 750 : ThemeGeometry.Height, Screen.height/scale);
+            if (Event.current.type == EventType.Layout)
+                PlanLayout();
+            // The minimized and Plan views take the height of their content; the others are fixed.
+            bool fit = minimized || compactLayout;
             window.width = widthNeeded;
-            window.height = Mathf.Min(minimized ? 52 : wide ? 750 : ThemeGeometry.Height, Screen.height/scale);
+            if (!fit)
+                window.height = maxHeight;
+            else if (Event.current.type == EventType.Layout)
+                window.height = 0;
+            float shownHeight = fit ? bodyHeight + theme.Window.padding.vertical : maxHeight;
             window.x = Mathf.Clamp(window.x, 0, Mathf.Max(0, Screen.width/scale - window.width));
-            window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height/scale - window.height));
+            window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height/scale - shownHeight));
             var culture = CultureInfo.CurrentCulture;
             try
             {
                 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
                 GUI.matrix = matrix * Matrix4x4.Scale(new Vector3(scale,scale,1));
-                window = Window(0x4D474150, window, Draw, "", minimized ? theme.Mini : theme.Chrome, Width(window.width), Height(window.height));
+                GUI.skin = theme.Skin;
+                window = Window(0x4D474150, window, Draw, minimized ? "MGA_PC" : fullTitle, theme.Window,
+                    Width(window.width), fit ? ExpandHeight(false) : Height(maxHeight));
             }
-            finally { GUI.matrix = matrix; CultureInfo.CurrentCulture = culture; }
+            finally { GUI.skin = skin; GUI.matrix = matrix; CultureInfo.CurrentCulture = culture; }
         }
         static double Num(string text) => double.Parse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
         void Field(string label, ref string value)
@@ -241,8 +249,8 @@ namespace MGA_PC.KSP
                 }
                 else
                     {
-                    GUILayout.Label(MgaLoc.T("Origem"),theme.Caption,Width(45));
-                    GUILayout.Label(a.bodyName,theme.Heading,Width(64));
+                    GUILayout.Label(MgaLoc.T("Origem"),theme.Prefix);
+                    GUILayout.Label(a.bodyName,theme.Heading,MinWidth(64));
                 }
             }
             if (destinations.Length == 0 || !family.Contains(a))
@@ -270,7 +278,7 @@ namespace MGA_PC.KSP
                         queue.Enqueue(() => { to = dest; pick = false; ResetSearch(); });
                 }
                 BeginHorizontal();
-                GUILayout.Label(MgaLoc.T("Máx. flybys"),theme.Caption,Width(74));
+                GUILayout.Label(MgaLoc.T("Máx. flybys"),theme.Prefix);
                 int old = ThemeGeometry.Legs(legs) - 1;
                 int n = Toolbar(old, Counts);
                 if (n != old)
