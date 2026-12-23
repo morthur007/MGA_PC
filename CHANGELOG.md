@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [0.9.2.1-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2.1-beta) - 2026-12-23
+
+### Changed
+- **KSP1-inspired UI redesign (`ZTheme`-style):** rebuilt the planning/flight window with dark slate buttons, recessed active tabs/controls, glowing status toggles, lime-green headers/readouts, collapsible `Advanced / Diagnostics` controls, and cleaner route comparison cards (keeping EN/PT-BR localization).
+
+### Fixed
+- **Flyby refit solver & downstream convergence:** replaced the single-shot Lambert refit (which only matched nominal SOI exit position while leaving exit velocity free) with an iterative solver targeting the next encounter directly, preventing large downstream periapsis blowups after ~30 km incoming residuals.
+- **Invalid entry patch / duplicate node updates:** fixed parallel-array node handling so downstream `Flyby` nodes update cleanly in place (including while `packed=True`) without triggering `Patch de entrada inválido` or duplicating maneuvers.
+- **Stale patched-conic reads:** stops reading predicted conic patches after the first `FINAL` patch to avoid consuming outdated KSP patches.
+- **Timing-shift periapsis fallback:** when a refit burn at nominal time exceeds the Δv budget due to arrival delay, retries at the actual periapsis (reducing large timing-correction burns significantly in regression tests).
+- **Lunar-brake (`MoonAim`) recovery:** re-solves `MoonAim` back to the planned periapsis when upstream residuals push it off nominal; recalculates capture with a warning if the return remains safe off-nominal, and warns to switch to direct capture if no safe lunar pass remains (without switching automatically).
+
+### Improved
+- **Reconcile diagnostics:** added `flyby_refit` (`converged`, `iters`, `nextDtS`, `nextDrM`, `nextDPeM`), `flyby_after`, and `frame_check` (`angleDeg`, `drM`) log entries to diagnose solver convergence and KSP reference-frame rotation across scene reloads.
+
+### Known Limits (targeted for v1.0)
+- **Final approach sensitivity:** the last stage just before Plock's SOI remains very sensitive to upstream timing/warp drift; avoid high time-warp across SOI crossings.
+- **Exact arrival altitude:** arrival orbits are currently enforced at an exact target altitude (e.g., exact `150 km` at Plock), which is difficult to match literally in-game; relaxed tolerances are planned for v1.0.
+- **UI layout polish:** the horizontal toggle pair above the sort tabs (`Lowest total Δv` / `Lowest trip Δv` / `Fastest`) overlaps visually; when the outer vertical scrollbar is active it slightly clips the right edge of controls, and a horizontal scrollbar appears at the bottom of the route results box.
+
 ## [0.9.2-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2-beta) - 2026-12-21
 
 ### Fixed
