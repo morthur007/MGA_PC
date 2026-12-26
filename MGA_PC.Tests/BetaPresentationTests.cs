@@ -17,7 +17,7 @@ public partial class Cases
             new FlightNode {kind="Ejection", burn=new[]{586d,0,0}},
             new FlightNode {kind="Capture", burn=new[]{1675d,0,0}}
         };
-        var card = new Card(0, p, false);
+        var card = new Card(0, p, KerbinCalendar);
         That(card.Columns[0], Is.EqualTo(trip));
         That(card.Columns[1], Is.EqualTo(arrival));
         That(card.Columns[2], Is.EqualTo(total));

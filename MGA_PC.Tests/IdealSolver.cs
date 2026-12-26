@@ -111,6 +111,9 @@ namespace MGA_PC.KSP
         public double eccentricity { get; init; } = 1.2;
         public double epoch => EndUT; public double meanAnomalyAtEpoch => 0; public double meanMotion => 1; public double period { get; init; } = 1000;
         public double inclination => 0;
+        public double semiMajorAxis { get; set; }
+        public double LAN => 0;
+        public double argumentOfPeriapsis => 0;
         public StateVector State(double ut)
         {
             if (KeplerPropagator.Propagate(Initial, referenceBody.gravParameter, ut - StartUT, out var s) != SolverStatus.Success)

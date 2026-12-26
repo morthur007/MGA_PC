@@ -46,7 +46,7 @@ namespace MGA_PC.KSP
             bool anyUnrecognized = layoutShip.patchedConicSolver.maneuverNodes.Any(n => n != null && n.UT > now && !nodes.Recognized(n, out _));
             Debug.Log(FormattableString.Invariant($"[MGA_PC] validate_restored unrecognized={anyUnrecognized} {stage?.Summary ?? "stage=none"}"));
             review = false;
-            tick = -1;
+            view.Invalidate();
             if (stage != null && stage.NeedsReplan)
             {
                 failure = true;
@@ -64,6 +64,25 @@ namespace MGA_PC.KSP
             }
             GoTab(2);
         }
+        // Keep the original seconds untouched until the player actually edits the field.
+        string budgetDays;
+        bool invalidBudget;
+        void BudgetField()
+        {
+            if (budgetDays == null)
+            {
+                budgetDays = calendar.Days(budget);
+                invalidBudget = budgetDays == null;
+                if (invalidBudget) budgetDays = budget;
+            }
+            string before = budgetDays;
+            Field(MgaLoc.T("Voo máximo (dias)"), ref budgetDays);
+            if (before == budgetDays) return;
+            string seconds = calendar.Seconds(budgetDays);
+            invalidBudget = seconds == null;
+            if (!invalidBudget) budget = seconds;
+        }
+
         void ReadFlight(double now)
         {
             timeline = Array.Empty<string>();
@@ -116,13 +135,13 @@ namespace MGA_PC.KSP
                     if (n.kind == "Circularize") pe = plan.CircleRadius;
                     string name = NodeName(n.kind,n.body,plan.selectedMoon,leg);
                     lines.Add(name + "    " + TotalSpeed(EjectionPlan.Read(actual.burn).Norm) + " m/s" + (applied ? MgaLoc.T("    ✓ aplicado") : "") +
-                        "\n" + Date(actual.ut, earth) + (double.IsNaN(pe) ? "" : "    Pe alt. " + Alt(pe, Radius(n.body))));
+                        "\n" + calendar.Date(actual.ut) + (double.IsNaN(pe) ? "" : "    Pe alt. " + Alt(pe, Radius(n.body))));
                     if (n.kind == "MoonAim" && plan.Brake != null)
                     {
                         var b = plan.Brake;
-                        lines.Add(MgaLoc.T("Freio ") + b.Moon + MgaLoc.T(" • balístico, sem nó • ") + Date(b.MoonPeUT, earth) + " • Pe alt. " + Number(b.MoonPeAlt / 1000) + " km");
+                        lines.Add(MgaLoc.T("Freio ") + b.Moon + MgaLoc.T(" • balístico, sem nó • ") + calendar.Date(b.MoonPeUT) + " • Pe alt. " + Number(b.MoonPeAlt / 1000) + " km");
                         if (b.Ballistic && !plan.nodes.Any(x => x.kind == "Capture"))
-                            lines.Add(MgaLoc.T("Captura balística em ") + b.Planet + " • " + Date(b.PeUT, earth));
+                            lines.Add(MgaLoc.T("Captura balística em ") + b.Planet + " • " + calendar.Date(b.PeUT));
                     }
                 }
                 timeline = lines.ToArray();
@@ -131,7 +150,7 @@ namespace MGA_PC.KSP
             if (tab == 2 && lunar != null && now >= lunar.AimUT && now < lunar.MoonPeUT && (active.Length == 0 || active[0].UT > lunar.MoonPeUT))
             {
                 activeTitle = MgaLoc.T("Freio ") + lunar.Moon + MgaLoc.T(" • passagem balística");
-                countdown = "T− " + Human.Time(lunar.MoonPeUT - now, earth);
+                countdown = "T− " + calendar.Duration(lunar.MoonPeUT - now);
                 burnHint = MgaLoc.T("Sem queima na lua. Confira a altitude de passagem.");
                 chainText = lunar.Ballistic && !nodes.Tracked.nodes.Any(x => x.kind == "Capture") ? MgaLoc.T("Captura balística prevista") : MgaLoc.T("Próxima queima no periastro de ") + lunar.Planet;
                 return;
@@ -145,10 +164,17 @@ namespace MGA_PC.KSP
             chainText = known ? MgaLoc.T("Etapa ") + (1 + steps.Count(n => n.ut < first.UT)) + "/" + steps.Length + "   •   " + elapsed + MgaLoc.T(" passadas   •   ") + (active.Length - 1) + MgaLoc.T(" seguintes   •   rastreado") : MgaLoc.T("Nó externo ou editado • confira no mapa");
             double speed = first.DeltaV.magnitude;
             activeTitle = (known ? NodeName(next.kind,next.body,plan?.selectedMoon) : MgaLoc.T("Manobra")) + "    " + TotalSpeed(speed) + " m/s";
-            countdown = "T− " + Human.Time(first.UT - now, earth);
+            countdown = "T− " + calendar.Duration(first.UT - now);
             double duration = NodeChain.Duration(layoutShip, speed);
-            burnHint = MathCompat.IsFinite(duration) ? MgaLoc.T("Iniciar queima (ref.) ") + Date(first.UT - duration / 2, earth) + ":" + ((long)Math.Max(0, first.UT - duration / 2) % 60).ToString("00", CultureInfo.InvariantCulture) + " • " + Number(duration) + " s" +
-                (duration > .05 * layoutShip.orbit.period ? MgaLoc.T(" • queima longa") : "") : MgaLoc.T("Ative um motor para estimar o início da queima.");
+            if (!MathCompat.IsFinite(duration) || duration <= 0)
+            {
+                burnHint = MgaLoc.T("Ative um motor para estimar o início da queima.");
+                return;
+            }
+            burnHint = MgaLoc.T("Iniciar queima (ref.) ") + calendar.Date(first.UT - duration / 2, true) +
+                " • " + Number(duration) + " s";
+            if (known && next.kind == "Ejection" && LongBurn(duration, layoutShip.orbit.period))
+                burnHint += MgaLoc.T(" • Queima longa. Considere uma TCM após o escape.");
         }
         string FinalError(FlightPlan p)
         {
@@ -299,7 +325,7 @@ namespace MGA_PC.KSP
             }
             if (block.Length > 0 && plan.departure.ut > currentSecond)
             {
-                Link(MgaLoc.T("Verificar órbita"), () => tick = -1);
+                Link(MgaLoc.T("Verificar órbita"), () => view.Invalidate());
                 return;
             }
             if (quoteVisible && quote == ReviewPolicy.Missed)
@@ -501,7 +527,7 @@ namespace MGA_PC.KSP
                     Debug.LogWarning(FormattableString.Invariant($"[MGA_PC] tcm_preview rejected_nan_pe body={entry.body} UT={t:F1} dv={delta.Norm:G5}"));
                     return;
                 }
-                quote = "TCM " + (delta.Norm < 1 ? Speed(delta.Norm) : TotalSpeed(delta.Norm)) + MgaLoc.T(" m/s em ") + Date(t, earth) + MgaLoc.T(" • dentro do orçamento\n") + entry.body +
+                quote = "TCM " + (delta.Norm < 1 ? Speed(delta.Norm) : TotalSpeed(delta.Norm)) + MgaLoc.T(" m/s em ") + calendar.Date(t) + MgaLoc.T(" • dentro do orçamento\n") + entry.body +
                     MgaLoc.T(" • Pe alt. prevista ") + Alt(pe.Value, target.Radius) +
                     MgaLoc.T(" • alvo ") + Alt(targetPe, target.Radius);
                 if (MathCompat.IsFinite(sens) && sens > TcmCheck.ExtremeSensitivityMPerMps)
@@ -557,9 +583,6 @@ namespace MGA_PC.KSP
                 InvalidateCards();
             });
             Link(wide ? MgaLoc.T("Usar janela compacta") : MgaLoc.T("Ampliar janela"), () => wide = !wide);
-            bool useEarth = Toggle(earth, MgaLoc.T("Calendário terrestre (24 h)"));
-            if (useEarth != earth)
-                queue.Enqueue(() => { earth = useEarth; InvalidateCards(); });
             if (tab == 0)
             {
                 bool custom = Toggle(customVia, MgaLoc.T("Escolher corpos para flyby"));
@@ -580,10 +603,14 @@ namespace MGA_PC.KSP
                     queue.Enqueue(() => grid = nextGrid);
                 dsm = Toggle(dsm, MgaLoc.T("Uma manobra em trânsito por perna"));
                 multi = Toggle(multi, MgaLoc.T("Várias sementes de busca"));
-                Link(MgaLoc.T("Tempo e margens automáticos"), () => width = budget = margin = "auto");
+                Link(MgaLoc.T("Tempo e margens automáticos"), () => { width = budget = margin = "auto"; budgetDays = null; invalidBudget = false; });
                 Field(MgaLoc.T("Partida mínima (+s)"), ref start);
-                Field(MgaLoc.T("Janela (s)"), ref width);
-                Field(MgaLoc.T("Voo máximo (s)"), ref budget);
+                bool preset = Array.IndexOf(Span, width) > 0;
+                string customWidth = preset ? "" : width;
+                string oldWidth = customWidth;
+                Field(MgaLoc.T("Janela (s)") + (preset ? " • " + WindowName() : ""), ref customWidth);
+                if (customWidth != oldWidth) width = customWidth;
+                BudgetField();
                 Field(MgaLoc.T("Busca (ms)"), ref milliseconds);
                 Field(MgaLoc.T("Margem sobre atmosfera (km)"), ref margin);
             }

@@ -425,7 +425,6 @@ namespace MGA_PC.KSP
                 open = open,
                 tcm = tcm,
                 autoDump = autoDump,
-                earth = earth,
                 keep = keep,
                 max = maxTcm,
                 floor = floorTcm,
@@ -556,7 +555,6 @@ namespace MGA_PC.KSP
             capture = m.capture;
             parkingKm = m.parkingKm ?? "0";
             open = m.open;
-            earth = m.earth;
             keep = m.keep;
             autoDump = m.autoDump;
             multi = m.multi;
@@ -568,7 +566,9 @@ namespace MGA_PC.KSP
             minimum = m.threshold;
             start = m.start;
             width = ThemeGeometry.Window(m.width);
-            budget = m.budget;
+            budget = string.IsNullOrWhiteSpace(m.budget) ? "auto" : m.budget;
+            budgetDays = null;
+            invalidBudget = false;
             margin = m.margin;
             apo = m.apo;
             legs = ThemeGeometry.Legs(m.legs).ToString(System.Globalization.CultureInfo.InvariantCulture);

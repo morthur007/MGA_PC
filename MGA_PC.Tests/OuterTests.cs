@@ -53,7 +53,7 @@ public partial class Cases
             var best=MoonBrake.Solve(p,b,moons,10000,report:options.Add);
             That(best,Is.Not.Null);
             p.brakeOptions=options.ToArray();
-            var direct=new Card(mode,p,false);
+            var direct=new Card(mode,p,KerbinCalendar);
             cards.Add(direct);
             Console.WriteLine($"ARR {mode} R={r:F1} Direct burn={direct.Capture-p.ParkingCost():F3} post={p.ParkingCost():F3} total={direct.Capture:F3}");
             That(options.Select(x=>x.Moon),Does.Contain("Laythe"));
@@ -61,7 +61,7 @@ public partial class Cases
             foreach(var x in options)
             {
                 var selected=p.Choose(x.Moon);
-                var lunar=new Card(mode,selected,false);
+                var lunar=new Card(mode,selected,KerbinCalendar);
                 double post=mode==1?x.PostCaptureCircularizationDv:p.ParkingCost(x);
                 Near(lunar.Capture,x.AimDv+x.CaptureDv+post,.001);
                 Near(direct.Capture-lunar.Capture,p.ArrivalSaving(x),.01);
@@ -89,8 +89,8 @@ public partial class Cases
         var x=new[]{width*.25,problem.Upper[1]/1.85};
         That(problem.Evaluate(x).Valid, Is.True);
         That(Math.Abs(b.At(year*years).R.Norm-b.Axis)/b.Axis,Is.LessThan(1e-10));
-        That(Human.Time(year*years+180*21600),Is.EqualTo(years+"a 180d"));
-        That(Human.Date(year*years,false),Does.StartWith("A"+(years+1)+" D1"));
+        That(KerbinCalendar.Duration(year*years+180*21600),Is.EqualTo(years+"a 180d"));
+        That(KerbinCalendar.Date(year*years),Does.StartWith("A"+(years+1)+" D1"));
         Console.WriteLine($"OUTER {factor} period={Arrival.Period(b)/year:F3} width={width/year:F3} budget={budget/year:F3}");
     }
     [TestCase(false,false)]

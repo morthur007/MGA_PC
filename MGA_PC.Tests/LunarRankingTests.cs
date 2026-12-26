@@ -37,13 +37,13 @@ public partial class Cases
             row.Plan.secondaryMoonEncounters = new[] { new SecondaryMoonEncounter { Index = 1, Body = "Obstacle" } };
         var fourth = job.Results[3];
         fourth.Plan.nodes[0].burn = FlightPlan.V(1.01 * EjectionPlan.Read(fourth.Plan.nodes[0].burn));
-        int Winner() => Card.Rank(job.Results.Select((r,i) => new Card(i,r.Plan,false)).ToArray(),0,false)[0].Index;
+        int Winner() => Card.Rank(job.Results.Select((r,i) => new Card(i,r.Plan,KerbinCalendar)).ToArray(),0,false)[0].Index;
         That(Winner(), Is.EqualTo(0));
         job.Polish(default);
         That(Winner(), Is.EqualTo(3));
         That(fourth.Plan.selectedMoon, Is.EqualTo("Laythe"));
         fourth.Plan = fourth.Plan.Choose(null);
-        That(new Card(3,fourth.Plan,false).MoonBadge, Is.Empty);
+        That(new Card(3,fourth.Plan,KerbinCalendar).MoonBadge, Is.Empty);
         That(Winner(), Is.EqualTo(0));
     }
 
@@ -65,7 +65,7 @@ public partial class Cases
         That(p.ArrivalSaving(p.Brake), Is.GreaterThan(1));
         var direct = p.Choose(null);
         foreach (var plan in new[] {p, direct})
-            Near(new Card(0,plan,false).Total, plan.nodes.Sum(n => EjectionPlan.Read(n.burn).Norm), 1e-7);
+            Near(new Card(0,plan,KerbinCalendar).Total, plan.nodes.Sum(n => EjectionPlan.Read(n.burn).Norm), 1e-7);
         Near(direct.departure.total - p.departure.total, p.ArrivalSaving(p.Brake), 1e-4);
     }
 

@@ -62,9 +62,9 @@ public partial class Cases
             That(Human.Error(1.2), Is.EqualTo("+1,2 m"));
             That(Human.Error(.00001), Is.EqualTo("Sub-mm"));
             That(Human.Alt(800000, 700000), Is.EqualTo("100 km"));
-            That(Human.Date(41 * 21600 + 4 * 3600 + 720, false), Is.EqualTo("A1 D42 04:12"));
-            That(Human.Time(568 * 21600), Is.EqualTo("1a 142d"));
-            That(Human.Time(365 * 86400, true), Is.EqualTo("1a 0d"));
+            That(KerbinCalendar.Date(41 * 21600 + 4 * 3600 + 720), Is.EqualTo("A1 D42 04:12"));
+            That(KerbinCalendar.Duration(568 * 21600), Is.EqualTo("1a 142d"));
+            That(EarthCalendar.Duration(365 * 86400), Is.EqualTo("1a 0d"));
         }
         finally { CultureInfo.CurrentCulture = saved; }
     }
@@ -74,7 +74,7 @@ public partial class Cases
     public void ActualCostSplit(string id, double outbound, double capture, double total)
     {
         var p = Recorded(id);
-        var c = new Card(0, p, false);
+        var c = new Card(0, p, KerbinCalendar);
         Near(c.Outbound, outbound, .051);
         Near(c.Capture, capture, .051);
         Near(c.Total, total, .051);
@@ -85,15 +85,15 @@ public partial class Cases
     {
         using var lang = new LocaleScope("pt-BR");
         var p = Recorded("6299476");
-        var plain = new Card(0, p, false);
+        var plain = new Card(0, p, KerbinCalendar);
         var h = new SecondaryMoonEncounter { Body = "Mun", PeR = 450000, Index = 2 };
         p.secondaryMoonEncounters = new[] { h };
         var optional = new PlanningJob.Result { Preview = new CaptureMetrics { Moon = "Tylo", DirectCaptureDv = 1100, MoonAssistedCaptureDv = 900 } };
-        var risky = new Card(0, p, false, optional);
+        var risky = new Card(0, p, KerbinCalendar, optional);
         That(risky.Alert(h, 200000, "Kerbin"), Does.Contain("250 km antes do nó em Kerbin"));
         Near(risky.Total, plain.Total);
         That(risky.Preview.Moon, Is.EqualTo("Tylo"));
-        var all = new[] { risky, new Card(1, Recorded("1047118"), false), new Card(2, Recorded("9986960"), false) };
+        var all = new[] { risky, new Card(1, Recorded("1047118"), KerbinCalendar), new Card(2, Recorded("9986960"), KerbinCalendar) };
         That(Card.Rank(all, 0, false)[0].Index, Is.EqualTo(1));
         That(Card.Rank(all, 1, false)[0].Index, Is.EqualTo(0));
         That(Card.Rank(all, 2, false)[0].Index, Is.EqualTo(0));

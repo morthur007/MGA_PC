@@ -22,21 +22,8 @@ namespace MGA_PC.KSP
             var sign = x < 0 ? "−" : "+";
             return sign + (a < 1 ? Number(a * 1000) + " mm" : a < 1000 ? Number(a) + " m" : Number(a / 1000) + " km");
         }
-        public static string Time(double seconds, bool earth = false)
-        {
-            long t = (long)Math.Max(0, seconds), day = earth ? 86400 : 21600, year = earth ? 365 : 426;
-            long d = t / day;
-            if (d >= year)
-                return d / year + MgaLoc.T("a ") + d % year + "d";
-            if (d > 0)
-                return d + "d " + t % day / 3600 + "h";
-            return (t / 3600 > 0 ? t / 3600 + "h " : "") + t % 3600 / 60 + "m " + t % 60 + "s";
-        }
-        public static string Date(double ut, bool earth)
-        {
-            long day = earth ? 86400 : 21600, year = earth ? 365 : 426, d = (long)ut / day;
-            return string.Format(Inv, MgaLoc.T("A{0} D{1} {2:00}:{3:00}"), d / year + 1, d % year + 1, (long)ut % day / 3600, (long)ut % 3600 / 60);
-        }
+        public static bool LongBurn(double duration, double period) =>
+            MathCompat.IsFinite(duration) && MathCompat.IsFinite(period) && period > 0 && duration > .05 * period;
         public static string NodeName(string kind,string body,string moon,int? flyby=null)
         {
             if(kind=="MoonAim" && !string.IsNullOrWhiteSpace(moon))
@@ -77,7 +64,7 @@ namespace MGA_PC.KSP
         public readonly SecondaryMoonEncounter[] Risks;
         public readonly CaptureMetrics Preview;
         public bool Clean => Risks.Length == 0;
-        public Card(int index, FlightPlan p, bool earth, PlanningJob.Result r = null)
+        public Card(int index, FlightPlan p, GameCalendar calendar, PlanningJob.Result r = null)
         {
             Index = index;
             Preview = r?.Preview;
@@ -118,7 +105,7 @@ namespace MGA_PC.KSP
             StatusLabel=Badge+MoonBadge;
             TopLabel=MgaLoc.T("Recomendada   •   ")+StatusLabel;
             ApplyLabel=MgaLoc.T("Aplicar ")+(p?.nodes?.Length??0)+MgaLoc.T(" nós");
-            Duration = Human.Time(Seconds, earth);
+            Duration = calendar.Duration(Seconds);
             Columns = new[] { Human.TotalSpeed(Outbound), Human.TotalSpeed(Capture), Human.TotalSpeed(Total), Duration };
         }
         public static Card[] Rank(Card[] all, int sort, bool clean) => all.Where(x => !clean || x.Clean)

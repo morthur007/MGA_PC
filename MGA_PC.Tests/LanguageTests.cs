@@ -40,7 +40,7 @@ public partial class Cases
         using var scope=new LocaleScope(copy.Find("i18n").language);
         That(MgaLoc.Language,Is.EqualTo(language));
         That(Human.TotalSpeed(4119),Is.EqualTo(number));
-        That(Human.Time((12*426+199)*21600d),Is.EqualTo(duration));
+        That(KerbinCalendar.Duration((12*426+199)*21600d),Is.EqualTo(duration));
         That(1.5.ToString(CultureInfo.InvariantCulture),Is.EqualTo("1.5"));
         MgaLoc.Select(null);
         That(MgaLoc.Language,Is.EqualTo("en"));

@@ -8,6 +8,8 @@
   <None Include="../examples/*.json" Link="examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup>
 <ItemGroup><Compile Include="../MGA_PC.KSP/Json.cs" Link="FlightJson.cs" /></ItemGroup>
+<ItemGroup><Compile Include="../MGA_PC.KSP/ViewCache.cs" Link="ViewCache.cs" /></ItemGroup>
+<ItemGroup><Compile Include="../MGA_PC.KSP/GameCalendar.cs" Link="GameCalendar.cs" /></ItemGroup>
 <ItemGroup><Compile Include="../MGA_PC.KSP/PlanningJob.cs" Link="PlanningJob.cs" /></ItemGroup>
 <PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <ItemGroup><ProjectReference Include="../MGA_PC.Core/MGA_PC.Core.csproj"/></ItemGroup>

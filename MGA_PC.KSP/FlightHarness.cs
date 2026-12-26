@@ -43,7 +43,7 @@ namespace MGA_PC.KSP
             }
             catch (Exception e) { dumpStatus = MgaLoc.T("Erro no dump — ") + e.Message; Fail(e); }
         }
-        bool open, grid, multi = true, dsm, earth, tcm, clear, tracking;
+        bool open, grid, multi = true, dsm, tcm, clear, tracking;
         int tab, capture = 1, selected, from, to;
         const string DefaultSearchMilliseconds = "10000";
         string start = "120", width = ThemeGeometry.Automatic, budget = "auto", milliseconds = DefaultSearchMilliseconds, margin = "10", legs = "3", apo = "95%";
@@ -301,6 +301,7 @@ namespace MGA_PC.KSP
             {
                 if (!tracking && (Ship == null || layoutShip != Ship || Ship.orbit == null))
                     throw new InvalidOperationException("Aguarde a nave ativa");
+                if (invalidBudget) throw new FormatException();
                 double epoch = Planetarium.GetUniversalTime();
                 var catalog = family.Select(b => KspBodySnapshot.Capture(b, epoch)).ToArray();
                 var tree = new Search.Hierarchy();
@@ -322,7 +323,6 @@ namespace MGA_PC.KSP
                     Vessel = tracking ? (StateVector?)null : KspOrbitAdapter.At(Ship.orbit, epoch),
                     Grid = grid,
                     Start = Num(start),
-                    Width = width == "auto" ? 0 : Num(width),
                     Budget = budget == "auto" ? 0 : Num(budget),
                     Margin = margin == "auto" ? 0 : 1000 * Num(margin),
                     Legs = ThemeGeometry.Legs(legs),
@@ -333,8 +333,7 @@ namespace MGA_PC.KSP
                 };
                 if (budget == "auto")
                     task.Budget = Search.Arrival.Budget(task.From, task.To, task.Legs);
-                if (width == "auto")
-                    task.Width = Search.Arrival.Window(task.From, task.To);
+                task.Width = ThemeGeometry.WindowSeconds(width, Search.Arrival.Window(task.From, task.To));
                 if (margin == "auto")
                 {
                     task.AutoMargin = true;
@@ -363,7 +362,7 @@ namespace MGA_PC.KSP
                 if (rect.Contains(pt))
                 {
                     int x = Mathf.Clamp((int)(64 * (pt.x - rect.x) / rect.width), 0, 63), y = Mathf.Clamp((int)(64 * (1 - (pt.y - rect.y) / rect.height)), 0, 63);
-                    hover = MgaLoc.T("Partida em ") + Human.Time(job.Map.Departure[x], earth) + MgaLoc.T(" • voo ") + Human.Time(job.Map.Duration[y], earth) + " • " + Human.Speed(job.Map.Cost[x + 64 * y]) + " m/s";
+                    hover = MgaLoc.T("Partida em ") + calendar.Duration(job.Map.Departure[x]) + MgaLoc.T(" • voo ") + calendar.Duration(job.Map.Duration[y]) + " • " + Human.Speed(job.Map.Cost[x + 64 * y]) + " m/s";
                     if (Event.current.type == EventType.MouseDown)
                     {
                         Event.current.Use();

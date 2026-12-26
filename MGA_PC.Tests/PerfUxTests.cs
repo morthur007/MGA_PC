@@ -26,8 +26,8 @@ public partial class Cases
         That(brake.MoonPe,Is.GreaterThan(MoonBrake.SafeRadius(moon,0)));
         That(brake.Pe,Is.GreaterThanOrEqualTo(target.Safe+10000));
         p.brakeOptions=options.ToArray();
-        var direct=new Card(0,p,false);
-        var lunar=new Card(0,p.Choose(moon.Name),false);
+        var direct=new Card(0,p,KerbinCalendar);
+        var lunar=new Card(0,p.Choose(moon.Name),KerbinCalendar);
         // Independent vis-viva evaluation at each apsis, including the transfer burn.
         double V(double x,double y)=>Math.Sqrt(target.Mu*(2/x-2/(x+y)));
         double Via(double x,double y)=>Math.Abs(V(x,y)-V(x,r))+Math.Abs(V(r,x)-Math.Sqrt(target.Mu/r));

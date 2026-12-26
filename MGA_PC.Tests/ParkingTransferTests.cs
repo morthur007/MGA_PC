@@ -70,7 +70,7 @@ public partial class Cases
         Near(h.NormSq/ParkingMu/(1-e),r,.01);
         double expected=Abs(v-speed)+Sqrt(ParkingMu/r)-Sqrt(ParkingMu*(2/r-1/a));
         Near(plan.departure.total,1+(lunar?1:0)+expected,1e-6);
-        Near(new Card(0,plan,false).Capture,(lunar?1:0)+expected,1e-6);
+        Near(new Card(0,plan,KerbinCalendar).Capture,(lunar?1:0)+expected,1e-6);
         Near(plan.Choose(null).nodes.Count(n=>n.kind=="Circularize"),1);
         var body=new Body(new BodySnapshot("B",ParkingMu,6e6,0,1e9,
             new StateVector(new Vec3d(1e11,0),new Vec3d(0,3e4)),1e20,1e8));

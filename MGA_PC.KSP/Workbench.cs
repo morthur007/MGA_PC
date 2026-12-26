@@ -14,7 +14,7 @@ namespace MGA_PC.KSP
         static string[] Tabs = { MgaLoc.T("Planejar"), MgaLoc.T("Inspecionar"), MgaLoc.T("Voar") };
         static string[] Counts = { "0", "1", "2", "3", "4" };
         static string[] Windows = { MgaLoc.T("Automática"), MgaLoc.T("Curta"), MgaLoc.T("Padrão"), MgaLoc.T("Longa") };
-        static string[] Span = { "auto", "7500000", "30000000", "90000000" };
+        static readonly string[] Span = ThemeGeometry.Spans;
         static string[] Captures = { MgaLoc.T("Passagem"), MgaLoc.T("Circular baixa"), MgaLoc.T("Elíptica (mín. Δv)"), MgaLoc.T("Circular alta") };
         static string[] Orders = { MgaLoc.T("Menor Δv total"), MgaLoc.T("Menor Δv ida"), MgaLoc.T("Mais rápida") };
         static string[] Headings = { MgaLoc.T("Ida + flybys"), MgaLoc.T("Chegada"), MgaLoc.T("Total (m/s)"), MgaLoc.T("Duração") };
@@ -80,7 +80,7 @@ namespace MGA_PC.KSP
             displayedRate = -1;
             displayedPacked = false;
             applyDisplay = null;
-            tick = -1;
+            view.Invalidate();
             failure = minimized = advanced = wide = clean = pick = chooseWindow = customVia = autoSelect = review = focusBest = searched = false;
             previewMoon = true;
             sort = 0;
@@ -92,7 +92,7 @@ namespace MGA_PC.KSP
             cards = ranked = null;
             cardRects.Clear();
             shown = 6;
-            tick = -1;
+            view.Invalidate();
         }
         void ResetSearch()
         {
@@ -116,7 +116,7 @@ namespace MGA_PC.KSP
             ResetActions();
             tab = target;
             scroll = Vector2.zero;
-            tick = -1;
+            view.Invalidate();
             if (tab == Flow.Fly && !tracking && nodes.Tracked != null)
             {
                 if (cachedResults == null || !cachedResults.Contains(nodes.Tracked))
@@ -139,16 +139,28 @@ namespace MGA_PC.KSP
             notice = moonBlock = "";
             failure = false;
             ResetActions();
-            tick = -1;
+            view.Invalidate();
             if (inspect)
                 GoTab(Flow.After(false, true));
             Ux("ui_route_selected", "index=" + i + " route=" + Search.RefitFailure.RouteOf(plan) + " reason=manual");
         }
+        GameCalendar calendar;
+        IDateTimeFormatter formatter;
         void ReadView()
         {
+            var activeCalendar = KSPUtil.dateTimeFormatter;
+            if (formatter != activeCalendar || calendar == null ||
+                calendar.Day != activeCalendar.Day || calendar.Year != activeCalendar.Year)
+            {
+                calendar = new GameCalendar(activeCalendar.Day, activeCalendar.Year, activeCalendar.PrintDateCompact);
+                formatter = activeCalendar;
+                budgetDays = null;
+                InvalidateCards();
+            }
             var a = tracking ? (bodies.Length > 0 ? bodies[from % bodies.Length] : null) : layoutShip?.orbit?.referenceBody;
             if (origin != a)
             {
+                view.Invalidate();
                 origin = a;
                 family = a == null ? Array.Empty<CelestialBody>() : bodies.Where(b => b.referenceBody == a.referenceBody).ToArray();
                 destinations = family.Where(b => b != a).ToArray();
@@ -159,7 +171,7 @@ namespace MGA_PC.KSP
                 int n = cachedResults?.Length ?? job?.Results.Count ?? (plan == null ? 0 : 1);
                 cards = new Card[n];
                 for (int i = 0; i < n; i++)
-                    cards[i] = new Card(i, cachedResults != null ? cachedResults[i] : job == null ? plan : null, earth, job != null && i < job.Results.Count ? job.Results[i] : null);
+                    cards[i] = new Card(i, cachedResults != null ? cachedResults[i] : job == null ? plan : null, calendar, job != null && i < job.Results.Count ? job.Results[i] : null);
                 ranked = Card.Rank(cards, sort, clean);
                 if (focusBest && ranked.Length > 0)
                 {
@@ -172,13 +184,13 @@ namespace MGA_PC.KSP
                 }
                 autoSelect = focusBest = false;
             }
-            int total = layoutAvailable ? layoutShip.patchedConicSolver.maneuverNodes?.Count ?? 0 : 0;
-            var now = Planetarium.GetUniversalTime();
-            int nextTick = (int)(UnityEngine.Time.realtimeSinceStartup * 3);
-            if (tick == nextTick && liveCount == total && currentSecond == (long)now)
-                return;
+            double now = Planetarium.GetUniversalTime();
             currentSecond = (long)now;
-            tick = nextTick;
+            var orbit = layoutAvailable ? layoutShip.orbit : null;
+            var live = layoutAvailable ? layoutShip.patchedConicSolver.maneuverNodes : null;
+            if (!view.Refresh(UnityEngine.Time.realtimeSinceStartup, layoutShip, orbit, live))
+                return;
+            int total = live?.Count ?? 0;
             liveCount = total;
             title = Current?.Route ?? (destinations.Length > 0 ? origin.bodyName + " → " + destinationNames[to % destinations.Length] : MgaLoc.T("Escolha uma órbita"));
             if (title.Length > 48)
@@ -201,19 +213,16 @@ namespace MGA_PC.KSP
             if (layoutAvailable)
             {
                 var v = layoutShip;
+                block = ApplyBlock(v);
                 if (v.mainBody.atmosphere && v.altitude <= v.mainBody.atmosphereDepth)
-                {
-                    block = MgaLoc.T("Em atmosfera. Suba acima dela antes de aplicar.");
                     badge += MgaLoc.T(" • Em atmosfera");
+                if (block.Length == 0 && !v.packed)
+                {
+                    if (plan != null && detected > 1 && Imminent(v, plan, detected))
+                        warning = MgaLoc.T("Manobra próxima. Confira o horário e reaplique em 1x.");
+                    else if (WarpReason(v) != null)
+                        warning = MgaLoc.T("Warp orbital indisponível. Use warp orbital ou prossiga em 1x.");
                 }
-                else if (v.ctrlState.mainThrottle > 0 || v.FindPartModulesImplementing<ModuleEngines>().Any(e => e.finalThrust > 0))
-                    block = MgaLoc.T("Motor ativo. Zere o acelerador e aguarde o fim do empuxo.");
-                else if (v.situation != Vessel.Situations.ORBITING || v.orbit.PeA <= v.mainBody.atmosphereDepth)
-                    block = MgaLoc.T("Órbita instável. Eleve o periastro antes de aplicar.");
-                else if (!v.packed && plan != null && detected > 1 && Imminent(v, plan, detected))
-                    warning = MgaLoc.T("Manobra próxima. Confira o horário e reaplique em 1x.");
-                else if (!v.packed && WarpReason(v) != null)
-                    warning = MgaLoc.T("Warp orbital indisponível. Use warp orbital ou prossiga em 1x.");
             }
             if (pendingJob == null) progress = "";
             else
@@ -230,7 +239,18 @@ namespace MGA_PC.KSP
             CacheSteps();
             if(advanced) CacheDiagnostics();
         }
-        int tick = -1; long currentSecond;
+        readonly ViewCache view = new ViewCache();
+        long currentSecond;
+        static string ApplyBlock(Vessel v)
+        {
+            if (v.mainBody.atmosphere && v.altitude <= v.mainBody.atmosphereDepth)
+                return MgaLoc.T("Em atmosfera. Suba acima dela antes de aplicar.");
+            if (v.ctrlState.mainThrottle > 0 || v.FindPartModulesImplementing<ModuleEngines>().Any(e => e.finalThrust > 0))
+                return MgaLoc.T("Motor ativo. Zere o acelerador e aguarde o fim do empuxo.");
+            if (v.situation != Vessel.Situations.ORBITING || v.orbit.PeA <= v.mainBody.atmosphereDepth)
+                return MgaLoc.T("Órbita instável. Eleve o periastro antes de aplicar.");
+            return "";
+        }
         string WindowName()
         {
             int i = Array.IndexOf(Span, width);
@@ -278,7 +298,7 @@ namespace MGA_PC.KSP
             {
                 var step=list[i];
                 string state=i<nextIndex ? MgaLoc.T("Passada") : i==nextIndex ? MgaLoc.T("Próxima") : MgaLoc.T("Pendente");
-                scheduleLabels[i]=state+":   "+NodeName(step.kind,step.body,plan?.selectedMoon)+"     "+Date(step.ut,earth);
+                scheduleLabels[i]=state+":   "+NodeName(step.kind,step.body,plan?.selectedMoon)+"     "+calendar.Date(step.ut);
             }
         }
         // Decided once per Layout pass so every later event sees the same controls and heights.
@@ -457,7 +477,7 @@ namespace MGA_PC.KSP
             if (state == ScreenState.Unsafe)
             {
                 Tint(block, Amber);
-                Link(Flow.Action(state, 0, false), () => tick = -1);
+                Link(Flow.Action(state, 0, false), () => view.Invalidate());
                 return;
             }
             if (replacePlan == plan) Tint(MgaLoc.T("Os nós atuais serão apagados. Confirme para continuar."),Red);
@@ -472,7 +492,11 @@ namespace MGA_PC.KSP
         }
         void ApplyAll()
         {
-            if (Busy || plan == null || block.Length > 0 || Ship != layoutShip)
+            if (Busy || plan == null || Ship != layoutShip || layoutShip?.orbit == null)
+                return;
+            block = ApplyBlock(layoutShip);
+            view.Invalidate();
+            if (block.Length > 0)
                 return;
 
             Request(false, true);
@@ -510,7 +534,7 @@ namespace MGA_PC.KSP
                 }
                 Tint(MgaLoc.T("Nenhuma rota viável. A janela ou o limite de flybys pode ser curto."), Amber);
                 BeginHorizontal();
-                Link(Flow.Action(ScreenState.Empty, 0, false), () => width = ((width == "auto" ? job?.Width ?? 0 : Num(width)) * 2).ToString("R", CultureInfo.InvariantCulture));
+                Link(Flow.Action(ScreenState.Empty, 0, false), () => width = (ThemeGeometry.WindowSeconds(width, job == null ? 0 : Search.Arrival.Window(job.From, job.To)) * 2).ToString("R", CultureInfo.InvariantCulture));
                 Link(MgaLoc.T("Permitir mais flybys"), () => { legs = "5"; customVia = false; });
                 EndHorizontal();
                 return;
@@ -636,7 +660,7 @@ namespace MGA_PC.KSP
             {
                 var r = job.Results[selected];
                 for (int k = 0; k < r.Bodies.Length; k++)
-                    Label(r.Bodies[k].Name + " • " + Date(r.Bodies[0].ReferenceUT + r.Path.Tau[k], earth) + " • Pe alt. " + Alt(r.Path.Periapsis[k], r.Bodies[k].Radius) + " • " + TotalSpeed(r.Path.Burns[k].Norm) + " m/s");
+                    Label(r.Bodies[k].Name + " • " + calendar.Date(r.Bodies[0].ReferenceUT + r.Path.Tau[k]) + " • Pe alt. " + Alt(r.Path.Periapsis[k], r.Bodies[k].Radius) + " • " + TotalSpeed(r.Path.Burns[k].Norm) + " m/s");
                 Label(MgaLoc.T("Prévia sem nave. Abra o voo para planejar a ejeção real."));
             }
         }

@@ -10,8 +10,21 @@ namespace MGA_PC.KSP
         public const string Automatic = "auto";
         public static int Legs(string saved) => int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
             ? Math.Min(FlybyLimit + 1, Math.Max(1, n)) : 3;
-        public static string Window(string width) => double.TryParse(width, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) &&
+        public static readonly string[] Spans = { Automatic, "short", "standard", "long" };
+        public static string Window(string width) => Array.IndexOf(Spans, width) >= 0 ||
+            double.TryParse(width?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double n) &&
             n > 0 && !double.IsInfinity(n) ? width : Automatic;
+        public static double WindowSeconds(string width, double automatic)
+        {
+            switch (width)
+            {
+                case Automatic: return automatic;
+                case "short": return automatic * .1875;
+                case "standard": return automatic * .75;
+                case "long": return automatic * 2.25;
+                default: return double.Parse(width.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+            }
+        }
         public static bool Warn(int legs) => legs == FlybyLimit + 1;
         public const int MinList = 157;
         // Route viewport: as tall as the cards, capped by the room left in the window.
