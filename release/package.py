@@ -3,17 +3,48 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 destination = Path(os.environ.get('MGA_RELEASE_OUT', root.parent))
 destination.mkdir(parents=True, exist_ok=True)
-version = '0.9.2.2-beta'
+version = ET.parse(root / 'Directory.Build.props').findtext('./PropertyGroup/Version')
+if not re.fullmatch(r'\d+\.\d+\.\d+(?:-beta)?', version or ''):
+    raise SystemExit('Expected major.minor.patch with optional -beta in Directory.Build.props')
+numeric = version.split('-')[0] + '.0'
 prefix = destination / f'MGA_PC-{version}'
 docs = ['README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/TROUBLESHOOTING.md']
+
+
+def validate_version():
+    fields = ('MAJOR', 'MINOR', 'PATCH', 'BUILD')
+    expected = dict(zip(fields, map(int, numeric.split('.'))))
+    for name in ('MGA_PC', '1.12.5', '1.13.0'):
+        path = root / 'release' / (name + '.version')
+        meta = json.loads(path.read_text(encoding='utf-8'))
+        if meta['VERSION'] != expected or any(type(v) is not int for v in meta['VERSION'].values()):
+            raise SystemExit(f'{path.name}: expected VERSION {numeric}')
+
+    changelog = (root / 'CHANGELOG.md').read_text(encoding='utf-8')
+    releases = re.findall(r'^## \[([^\]]+)\](.*)$', changelog, re.M)
+    if not releases or releases[0][0] != version:
+        raise SystemExit(f'CHANGELOG.md: expected first heading for {version}')
+    for name in ('README.md', 'docs/BUILDING.md'):
+        text = (root / name).read_text(encoding='utf-8')
+        if name == 'README.md':
+            badge = re.search(r'/badge/version-([0-9.]+(?:--beta)?)-', text)
+            if not badge or badge.group(1).replace('--', '-') != version:
+                raise SystemExit(f'{name}: expected badge for {version}')
+        elif f'`{numeric}`' not in text or f'`{version}`' not in text:
+            raise SystemExit(f'{name}: expected {version} and {numeric}')
+        archives = set(re.findall(r'MGA_PC-[\d.]+(?:-beta)?(?:-source)?\.zip', text))
+        if archives != {f'MGA_PC-{version}.zip', f'MGA_PC-{version}-source.zip'}:
+            raise SystemExit(f'{name}: expected plugin and source archives for {version}')
 
 
 def git(*args, cwd=root):
@@ -54,6 +85,7 @@ def build(env_var, output, extra_props=()):
     return output
 
 
+validate_version()
 if git('status', '--porcelain'):
     raise SystemExit('Commit changes before packaging')
 with tempfile.TemporaryDirectory() as tmp:

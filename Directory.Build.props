@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.9.3-beta</Version>
+    <VersionPrefix>$(Version.Split('-')[0])</VersionPrefix>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(AssemblyVersion)</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>
