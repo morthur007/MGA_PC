@@ -4,11 +4,23 @@ from pathlib import Path
 import re
 
 src = Path(__file__).resolve().parents[1] / 'MGA_PC.KSP'
-pairs = dict(re.findall(r'\{"([^"]+)","([^"]+)"\}', (src/'MgaLoc.cs').read_text()))
+pairs = dict(re.findall(r'\{"([^"]+)","([^"]+)"\}', (src/'MgaLoc.cs').read_text(encoding='utf-8')))
 pattern = re.compile(r'MgaLoc\.(?:T|Format)\("([^"]+)"')
+# Existing diagnostic/status tokens are consumed by node tracking and logs.
+# Match only these literals, not whole files or future messages on the same line.
+diagnostics = {
+    'NodeChain': (
+        'Ejeção criada. Aguardando SOI', 'Ejeção criada', 'Sem patch de saída',
+        'após nó TCM',
+    ),
+    'LiveAdjustment': (
+        'Nós removidos. Confirme o ajuste para reconstruir as etapas futuras.',
+        'Próximo encontro ', 'SOI secundária ',
+    ),
+}
 seen = set()
-for file in 'FlightView FlightHarness Presentation PlanningJob Workbench FlightSession MoonPanel FlightMemory Feedback LunarFlight'.split():
-    for n, line in enumerate((src/(file+'.cs')).read_text().splitlines(),1):
+for file in 'FlightView FlightHarness Presentation PlanningJob Workbench FlightSession MoonPanel FlightMemory Feedback LunarFlight NodeChain LiveAdjustment'.split():
+    for n, line in enumerate((src/(file+'.cs')).read_text(encoding='utf-8').splitlines(),1):
         for key in pattern.findall(line):
             assert key in pairs and pairs[key].strip(), (file,n,key)
             seen.add(key)
@@ -17,6 +29,12 @@ for file in 'FlightView FlightHarness Presentation PlanningJob Workbench FlightS
         # These strings describe warp eligibility in the original invariant diagnostic log.
         if file == 'FlightSession' and line.strip().startswith('return "'):
             continue
-        line = pattern.sub('',line)
+        line = pattern.sub('""',line)
+        if file == 'NodeChain' and 'Status = $"Saída dt={' in line:
+            line = line.replace('Saída dt=', 'dt=')
+        if file == 'LiveAdjustment' and '$"Leitura incompatível para {kind} err=' in line:
+            line = line.replace('Leitura incompatível para {kind} err=', '{kind} err=')
+        for token in diagnostics.get(file, ()):
+            line = line.replace(f'"{token}"', '""')
         assert not re.search(r'"[^"]*[áãíúâõçêóé][^"]*"',line,re.I), (file,n,line)
 print(len(pairs),'pairs,',len(seen),'distinct UI references')
