@@ -65,7 +65,7 @@ namespace MGA_PC.Search
             int maxLegs = 3, int maxSequences = 32, double budget = double.PositiveInfinity,
             int milliseconds = 5000, int seed = 42, int generations = 32,
             StateVector? vessel = null, double window = 3000, bool capture = true, CancellationToken token = default, double? apoapsis = null, int topK = 4, int[] seeds = null, int dsmMask = 0, double t0 = 0, double? launchWindow = null, Hierarchy hierarchy = null, int workers = 1, Action<RouteHit> progress = null,
- CaptureAssistMode assist = CaptureAssistMode.Disabled, int topN = 3, SearchPerf perf = null)
+ CaptureAssistMode assist = CaptureAssistMode.Disabled, int topN = 3, SearchPerf perf = null, OrderedSearch ordered = null)
         {
             if (maxLegs < 1 || maxLegs > 12 || maxSequences < 1 || milliseconds < 1 || generations < 1 || !(budget > 0)
                 || from.Name == to.Name || !(window > 0))
@@ -73,11 +73,17 @@ namespace MGA_PC.Search
             seeds = seeds ?? new[] { seed, unchecked(seed + 1), unchecked(seed + 2) };
             if (topK < 1 || topK > 32 || seeds.Length == 0 || new HashSet<int>(seeds).Count != seeds.Length)
                 throw new ArgumentException("Invalid seeds or K");
-            var names = new HashSet<string>();
-            foreach (var b in via)
-                if (!names.Add(b.Name) || b.Name == to.Name)
-                    throw new ArgumentException("Duplicate intermediate or destination in via");
-            via = via.Where(Hierarchy.Useful).ToArray();
+            if (ordered == null)
+            {
+                var names = new HashSet<string>();
+                foreach (var b in via)
+                    if (!names.Add(b.Name) || b.Name == to.Name)
+                        throw new ArgumentException("Duplicate intermediate or destination in via");
+                via = via.Where(Hierarchy.Useful).ToArray();
+            }
+            else if (ordered.Sequence.Length > maxLegs + 1 || ordered.Sequence[0] != from ||
+                     ordered.Sequence.Last() != to || workers < 1 || workers > 1024)
+                throw new ArgumentException(nameof(ordered));
             var report = new SearchReport();
             perf = perf ?? new SearchPerf();
             perf.ByDepth=new int[maxLegs];
@@ -88,13 +94,13 @@ namespace MGA_PC.Search
             {
                 deadline.CancelAfter(milliseconds);
                 var ct = deadline.Token;
-                void Evaluate(BodySnapshot[] sequence)
+                void Evaluate(BodySnapshot[] sequence, double start, double? span, int? attempt = null, double[] incumbent = null)
                 {
                     int legs = sequence.Length - 1;
                     var alt = new double[legs + 1];
                     for (int i = 0; i <= legs; i++)
                         alt[i] = altitude(sequence[i]);
-                    var problem = new MgaProblem(sequence, budget, altitudeMeters: alt, capture: capture, vessel: vessel, apoapsis: apoapsis, dsmMask: dsmMask, t0: t0, launchWindow: launchWindow);
+                    var problem = new MgaProblem(sequence, budget, altitudeMeters: alt, capture: capture, vessel: vessel, apoapsis: apoapsis, dsmMask: dsmMask, t0: start, launchWindow: span);
                     problem.PrepareSearch();
                     problem.Ballistic?.PrepareSearch();
                     bool counted=false;
@@ -103,20 +109,26 @@ namespace MGA_PC.Search
                     RouteHit best = null;
                     try
                     {
-                        foreach (int current in seeds)
+                        foreach (int current in attempt.HasValue ? new[] { attempt.Value } : seeds)
                             foreach (var variant in problem.Ballistic == null ? new[] { problem } : new[] { problem.Ballistic, problem })
                             {
                                 ct.ThrowIfCancellationRequested();
                                 var t = SearchPerf.Now;
                                 var calls=variant.Calls;
                                 Candidate[] pool;
-                                try { pool = DifferentialEvolution.Top(variant, current, generations, topK, ct); }
+                                try
+                                {
+                                    pool = DifferentialEvolution.Top(variant, current, incumbent != null ? generations * 2 : generations,
+                                        topK, ct, out var closest, incumbent);
+                                    if (ordered != null && pool.Length == 0 && reason == "Gate B")
+                                        reason = ordered.Explain(variant, closest.X, ct);
+                                }
                                 finally
                                 {
                                     first+=SearchPerf.Now-t;
                                     Interlocked.Add(ref perf.Evaluations,variant.Calls-calls);
                                 }
-                                if (!counted) { Interlocked.Increment(ref perf.ByDepth[legs-1]); counted=true; }
+                                if (ordered == null && !counted) { Interlocked.Increment(ref perf.ByDepth[legs-1]); counted=true; }
                                 lock (report)
                                     report.SeedRuns++;
                                 foreach (var candidate in pool)
@@ -163,7 +175,17 @@ namespace MGA_PC.Search
                                     if (best == null || Compare(hit, best) < 0)
                                     {
                                         best = hit;
-                                        progress?.Invoke(hit);
+                                        if (ordered == null) progress?.Invoke(hit);
+                                        else lock (report)
+                                        {
+                                            ordered.Found(elapsed.Elapsed.TotalMilliseconds);
+                                            if (report.Ranked.Count == 0 || Compare(hit, report.Ranked[0]) < 0)
+                                            {
+                                                report.Ranked.Clear();
+                                                report.Ranked.Add(hit);
+                                                progress?.Invoke(hit);
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -172,49 +194,82 @@ namespace MGA_PC.Search
                     {
                         Interlocked.Add(ref perf.First,first);
                         Interlocked.Add(ref perf.Second,SearchPerf.Now-begin-first);
-                        Interlocked.Increment(ref perf.Finished);
                         lock (report)
-                            if (best != null)
-                                report.Ranked.Add(best);
-                            else
-                                report.Reject(sequence, ct.IsCancellationRequested ? "interrupted" : reason);
+                        {
+                            if (ordered == null)
+                            {
+                                Interlocked.Increment(ref perf.Finished);
+                                if (best != null) report.Ranked.Add(best);
+                                else report.Reject(sequence, ct.IsCancellationRequested ? "interrupted" : reason);
+                            }
+                            else if (best == null && !ct.IsCancellationRequested)
+                            {
+                                report.Rejections.TryGetValue(reason, out int count);
+                                report.Rejections[reason] = count + 1;
+                            }
+                        }
                     }
                 }
                 try
                 {
-                    var pending=DepthBudget.Select(from,to,via,maxLegs,maxSequences,budget,report,perf,ct);
-                    perf.Generation=SearchPerf.Now-setup;
-                    perf.Generated=report.Tried;
-                    perf.MaxDepth=pending.Count==0?0:pending.Last().Length-2;
-                    perf.Stage=1;
-                    if (workers <= 1)
-                        foreach (var seq in pending)
+                    if (ordered != null)
+                    {
+                        report.Tried = perf.Generated = 1;
+                        perf.Stage = 1;
+                        if (ordered.Check(budget, altitude))
                         {
-                            ct.ThrowIfCancellationRequested();
-                            Evaluate(seq);
+                            perf.ByDepth[ordered.Sequence.Length-2] = 1;
+                            ordered.Explore(t0, launchWindow ?? ordered.InitialWindow, milliseconds, workers,
+                                () => elapsed.Elapsed.TotalMilliseconds, ct, () => report.Ranked.FirstOrDefault()?.Times,
+                                (start, span, current, incumbent) => Evaluate(ordered.Sequence, start, span, current, incumbent));
                         }
+                    }
                     else
                     {
-                        // Demand-driven assignment avoids giving one worker a tail of long routes.
-                        int cursor = -1;
-                        Parallel.For(0, Math.Min(workers, pending.Count), new ParallelOptions
-                        { CancellationToken=ct, MaxDegreeOfParallelism=workers }, _ =>
-                        {
-                            int at;
-                            while ((at=Interlocked.Increment(ref cursor)) < pending.Count)
+                        var pending=DepthBudget.Select(from,to,via,maxLegs,maxSequences,budget,report,perf,ct);
+                        perf.Generation=SearchPerf.Now-setup;
+                        perf.Generated=report.Tried;
+                        perf.MaxDepth=pending.Count==0?0:pending.Last().Length-2;
+                        perf.Stage=1;
+                        if (workers <= 1)
+                            foreach (var seq in pending)
                             {
                                 ct.ThrowIfCancellationRequested();
-                                Evaluate(pending[at]);
+                                Evaluate(seq, t0, launchWindow);
                             }
-                        });
+                        else
+                        {
+                            // Demand-driven assignment avoids giving one worker a tail of long routes.
+                            int cursor = -1;
+                            Parallel.For(0, Math.Min(workers, pending.Count), new ParallelOptions
+                            { CancellationToken=ct, MaxDegreeOfParallelism=workers }, _ =>
+                            {
+                                int at;
+                                while ((at=Interlocked.Increment(ref cursor)) < pending.Count)
+                                {
+                                    ct.ThrowIfCancellationRequested();
+                                    Evaluate(pending[at], t0, launchWindow);
+                                }
+                            });
+                        }
                     }
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
                 {
-                    report.Truncated = true;
+                    report.Truncated = ordered == null;
                 }
             }
             token.ThrowIfCancellationRequested();
+            if (ordered != null)
+            {
+                perf.Finished = 1;
+                if (report.Ranked.Count == 0)
+                {
+                    var reason = ordered.Failure ?? report.Rejections.OrderByDescending(x => x.Value)
+                        .ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Key).FirstOrDefault() ?? "timeout";
+                    report.RejectedRoutes.Add(reason);
+                }
+            }
             perf.MaxDepth=Math.Max(0,Array.FindLastIndex(perf.ByDepth, n=>n>0));
             int Compare(RouteHit a, RouteHit b)
             {
@@ -222,7 +277,9 @@ namespace MGA_PC.Search
                 if (risks != 0)
                     return risks;
                 int price = a.Path.DeltaV.CompareTo(b.Path.DeltaV);
-                return price != 0 ? price : a.Duration.CompareTo(b.Duration);
+                if (price != 0) return price;
+                int duration = a.Duration.CompareTo(b.Duration);
+                return duration != 0 || ordered == null ? duration : a.Seed.CompareTo(b.Seed);
             }
             report.Ranked.Sort(Compare);
             if (assist == CaptureAssistMode.SingleMoon && hierarchy != null && capture)

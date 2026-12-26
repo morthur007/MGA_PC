@@ -19,6 +19,8 @@ namespace MGA_PC.KSP
         public float windowX, windowY;
         public int order;
         public string[] via = new string[0];
+        public bool exactOrder;
+        public string[] flybyOrder = Array.Empty<string>();
         public FlightPlan[] results;
         public string[] summaries;
         public FlightPlan tracked;

@@ -67,6 +67,7 @@ namespace MGA_PC.KSP
         void ResetView()
         {
             SetLanguage("en");
+            pickingFlyby = false;
             width = ThemeGeometry.Automatic;
             legs = "3";
             origin = null;
@@ -146,6 +147,27 @@ namespace MGA_PC.KSP
         }
         GameCalendar calendar;
         IDateTimeFormatter formatter;
+        string orderLabel, orderWindow, orderWait, orderWarning;
+        void CacheOrder(double now)
+        {
+            orderWindow = orderWait = orderWarning = null;
+            if (!exactOrder || origin == null || destinations.Length == 0) return;
+            orderLabel = origin.bodyName + " → " + (flybyOrder.Count == 0 ? "" : string.Join(" → ", flybyOrder) + " → ") +
+                destinationNames[to % destinations.Length];
+            int count = flybyOrder.Count + 1;
+            int limit = Math.Min(6, (int)GameSettings.CONIC_PATCH_LIMIT);
+            if (count > limit) orderWarning = PlanningJob.PatchWarning(count, limit);
+            if (job?.Ordered != null && job.Ordered.Searched > 0)
+                orderWindow = MgaLoc.T("Janela pesquisada: ") + calendar.Duration(job.Start) + " – " +
+                    calendar.Duration(job.Start + job.Ordered.Searched);
+            var departure = plan?.departure?.ut;
+            if (!departure.HasValue && job?.Ordered != null && job.Results.Count > 0)
+                departure = job.Results[0].Path.Tau[0] + job.From.ReferenceUT;
+            if (departure.HasValue)
+                orderWait = (departure.Value > now ? MgaLoc.T("Espera até a partida: ") + calendar.Duration(departure.Value - now) :
+                    MgaLoc.T("Partida anterior")) + " • " + calendar.Date(departure.Value);
+        }
+
         void ReadView()
         {
             var activeCalendar = KSPUtil.dateTimeFormatter;
@@ -192,6 +214,7 @@ namespace MGA_PC.KSP
                 return;
             int total = live?.Count ?? 0;
             liveCount = total;
+            CacheOrder(now);
             title = Current?.Route ?? (destinations.Length > 0 ? origin.bodyName + " → " + destinationNames[to % destinations.Length] : MgaLoc.T("Escolha uma órbita"));
             if (title.Length > 48)
                 title = title.Substring(0, 20) + " … " + title.Substring(title.Length - 22);
@@ -228,7 +251,9 @@ namespace MGA_PC.KSP
             else
             {
                 var perf=pendingJob.Perf;
-                var stage=perf.Stage==3 ? MgaLoc.T("Marcha 3 • chegada") : perf.Stage==1 ?
+                var stage=pendingJob.Ordered != null && perf.Stage == 1 ?
+                    MgaLoc.T("Janela pesquisada: ") + calendar.Duration(pendingJob.Ordered.Searched) :
+                    perf.Stage==3 ? MgaLoc.T("Marcha 3 • chegada") : perf.Stage==1 ?
                     MgaLoc.T("Marchas 1 e 2 (")+System.Threading.Volatile.Read(ref perf.Finished)+"/"+perf.Generated+MgaLoc.T(" seq.)") : MgaLoc.T("Preparando");
                 progress=MgaLoc.T("Buscando • ")+stage+" • "+Number(UnityEngine.Time.realtimeSinceStartup-searchAt,"0.0")+" s";
             }
@@ -304,7 +329,7 @@ namespace MGA_PC.KSP
         // Decided once per Layout pass so every later event sees the same controls and heights.
         void PlanLayout()
         {
-            compactLayout = !minimized && tab==0 && !advanced && !pick && !chooseWindow && !grid && !review &&
+            compactLayout = !minimized && tab==0 && !advanced && !exactOrder && !pick && !chooseWindow && !grid && !review &&
                 !failure && notice.Length==0 && moonBlock.Length==0 && maxHeight>=ThemeGeometry.Height && !ThemeGeometry.Warn(ThemeGeometry.Legs(legs));
             listHeight = ThemeGeometry.ListHeight(listContent, maxHeight - theme.Window.padding.vertical - listChrome);
         }
@@ -530,6 +555,11 @@ namespace MGA_PC.KSP
                 if (!searched)
                 {
                     Label(MgaLoc.T("Escolha o destino. A busca compara ida e captura separadamente."));
+                    return;
+                }
+                if (job?.Ordered != null)
+                {
+                    Tint(job.OrderFailure(), Amber);
                     return;
                 }
                 Tint(MgaLoc.T("Nenhuma rota viável. A janela ou o limite de flybys pode ser curto."), Amber);

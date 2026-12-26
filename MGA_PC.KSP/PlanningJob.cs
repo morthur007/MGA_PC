@@ -24,12 +24,76 @@ namespace MGA_PC.KSP
         internal readonly List<Result> Results = new List<Result>();
         internal string Message;
         internal int Found;
+        internal OrderedSearch Ordered;
+        internal int? WinningSeed;
+        internal string Rejection;
+        internal string OrderMetrics => Ordered == null ? "" :
+            FormattableString.Invariant($" ordered=true rounds={Ordered.Rounds} windowS={Ordered.Searched:R} firstMs={Ordered.FirstSolutionMs:F2} seed={WinningSeed?.ToString() ?? "-"} rejection={Rejection}");
         internal bool AutoMargin = false;
         internal bool PreviewMoon = true;
         internal int EncounterLimit = 6;
         internal int Workers = Math.Max(1,Math.Min(8,Environment.ProcessorCount-1));
         internal SearchPerf Perf = new SearchPerf();
-        internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count);
+        internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count) + OrderMetrics;
+        internal string SetOrder(IList<string> names, bool automatic)
+        {
+            Ordered = null;
+            if (names.Count > OrderedSearch.MaxFlybys || names.Count + 1 > Legs)
+                return MgaLoc.Format("Sequência com {0} flybys. Limite atual: {1}.", names.Count,
+                    Math.Min(OrderedSearch.MaxFlybys, Legs - 1));
+            var sequence = new BodySnapshot[names.Count + 2];
+            sequence[0] = From;
+            for (int i = 1; i < sequence.Length; i++)
+            {
+                string name = i == sequence.Length - 1 ? To.Name : names[i-1];
+                var body = Catalog.FirstOrDefault(b => b.Name == name);
+                if (body == null)
+                    return MgaLoc.Format("Corpo indisponível: {0}. Revise a sequência.", name);
+                if (sequence[i-1].Name == name)
+                    return MgaLoc.Format("Perna {0}: {1} aparece duas vezes seguidas. Revise a sequência.", i, name);
+                sequence[i] = body;
+            }
+            Ordered = new OrderedSearch(sequence, automatic);
+            return null;
+        }
+
+        internal static string PatchWarning(int count, int limit) =>
+            MgaLoc.Format("A sequência requer {0} encontros (limite {1}). A busca continua. Confira os trechos antes de aplicar.", count, limit);
+
+        internal string OrderFailure()
+        {
+            string Leg(int i) => MgaLoc.Format("Perna {0}: {1} → {2}. ", i,
+                Ordered.Sequence[i-1].Name, Ordered.Sequence[i].Name);
+            if (Ordered.FailedLeg > 0)
+                return Leg(Ordered.FailedLeg) + (Ordered.Failure == "budget"
+                    ? MgaLoc.T("A duração mínima acumulada excede o voo máximo. Aumente o limite.")
+                    : MgaLoc.T("Sem espaço para um periastro seguro. Confira a margem ou troque o corpo."));
+            if (Rejection == "timeout" || Rejection == null)
+                return MgaLoc.T("O tempo de busca acabou sem solução. Aumente o tempo ou a janela.");
+            var parts = Rejection.Split(':');
+            if (parts.Length == 2 && int.TryParse(parts[1], out int leg) && leg > 0 && leg < Ordered.Sequence.Length)
+            {
+                if (parts[0] == "turn")
+                    return Leg(leg) + MgaLoc.T("O desvio no flyby excedeu os limites testados. Tente outro corpo ou outra janela.");
+                if (parts[0] == "transfer")
+                    return Leg(leg) + MgaLoc.T("A transferência não fechou. Amplie a janela ou revise os corpos.");
+                if (parts[0] == "duration")
+                    return Leg(leg) + MgaLoc.T("Os candidatos excederam o voo máximo. Aumente o limite.");
+            }
+            if (Rejection == "parking")
+                return Leg(1) + MgaLoc.T("A órbita inicial não permitiu a saída testada. Revise a partida.");
+            if (Rejection == "Gate B")
+                return MgaLoc.T("Nenhum candidato satisfez os limites orbitais e de tempo. Amplie a janela ou revise os flybys.");
+            if (Rejection.EndsWith(" ejection window", StringComparison.Ordinal))
+                return Leg(1) + MgaLoc.T("Não foi possível sincronizar a partida. Amplie a janela.");
+            if (Rejection.EndsWith(" periapsis", StringComparison.Ordinal))
+                return MgaLoc.T("Nenhum periastro viável no refino. Confira as margens de passagem.");
+            for (int i = 1; i < Ordered.Sequence.Length; i++)
+                if (Rejection.EndsWith(" " + Ordered.Sequence[i].Name, StringComparison.Ordinal))
+                    return MgaLoc.Format("Falha no encontro com {0}. Revise a sequência ou a janela.", Ordered.Sequence[i].Name);
+            return MgaLoc.T("O refino não confirmou os encontros. Amplie a janela ou revise a sequência.");
+        }
+
         internal void Polish(CancellationToken token)
         {
             if (!PreviewMoon || !Capture || Tree == null || !Vessel.HasValue)
@@ -95,6 +159,8 @@ namespace MGA_PC.KSP
         {
             Results.Clear();
             Found = 0;
+            WinningSeed = null;
+            Rejection = null;
             Message = null;
             Perf = new SearchPerf();
             var started=SearchPerf.Now;
@@ -123,7 +189,9 @@ namespace MGA_PC.KSP
             }
             var report = RouteSearcher.Run(From, To, Via, Catalog, Height, maxLegs: Legs, maxSequences: 32+Math.Max(0,Legs-3)*6, budget: Budget, milliseconds: Milliseconds, vessel: Vessel,
                 capture: Capture, token: token, apoapsis: Apo, seeds: Multi ? new[] { 42, 43, 44, 45 } : new[] { 42 }, dsmMask: Dsm ? -1 : 0, t0: Start, launchWindow: Width, hierarchy: Tree, workers: Workers, perf: Perf,
-                progress: hit => Interlocked.Increment(ref Found));
+                progress: hit => Interlocked.Increment(ref Found), ordered: Ordered);
+            WinningSeed = report.Ranked.FirstOrDefault()?.Seed;
+            Rejection = report.RejectedRoutes.FirstOrDefault();
             Perf.Stage=3;
             var stage=SearchPerf.Now;
             foreach (var hit in report.Ranked)

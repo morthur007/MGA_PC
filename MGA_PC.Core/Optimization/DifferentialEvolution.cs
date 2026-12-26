@@ -15,7 +15,11 @@ namespace MGA_PC
     }
     public static class DifferentialEvolution
     {
-        public static Candidate Optimize(MgaProblem p, int seed, int generations = 80, CancellationToken token = default, Action<Progress> report = null, System.Collections.Generic.List<Candidate> pool = null)
+        public static Candidate Optimize(MgaProblem p, int seed, int generations = 80, CancellationToken token = default, Action<Progress> report = null, System.Collections.Generic.List<Candidate> pool = null) =>
+            Optimize(p, seed, generations, token, report, pool, null);
+
+        static Candidate Optimize(MgaProblem p, int seed, int generations, CancellationToken token,
+            Action<Progress> report, System.Collections.Generic.List<Candidate> pool, double[] incumbent)
         {
             int d = p.Lower.Length, n = Max(32, 12 * d);
             var initial = p.Ballistic == null ? null : Optimize(p.Ballistic, seed, generations, token).X;
@@ -39,6 +43,8 @@ namespace MGA_PC
                             x[j] *= i == 0 ? 0 : .05;
                     }
                 }
+                if (i == 0 && incumbent != null && incumbent.Length == d)
+                    Array.Copy(incumbent, x, d);
                 pop[i] = new Candidate(x, p.Evaluate(x, token));
             }
             for (int g = 0; g <= generations; g++)
@@ -97,12 +103,16 @@ namespace MGA_PC
             }
             return best;
         }
-        public static Candidate[] Top(MgaProblem problem, int seed, int generations, int k, CancellationToken token)
+        public static Candidate[] Top(MgaProblem problem, int seed, int generations, int k, CancellationToken token) =>
+            Top(problem, seed, generations, k, token, out _);
+
+        internal static Candidate[] Top(MgaProblem problem, int seed, int generations, int k,
+            CancellationToken token, out Candidate closest, double[] incumbent = null)
         {
             if (k < 1 || k > 32)
                 throw new ArgumentOutOfRangeException(nameof(k));
             var pool = new System.Collections.Generic.List<Candidate>();
-            Optimize(problem, seed, generations, token, pool: pool);
+            closest = Optimize(problem, seed, generations, token, null, pool, incumbent);
             pool.Sort();
             var chosen = new System.Collections.Generic.List<Candidate>(k);
             foreach (var item in pool)

@@ -551,6 +551,12 @@ namespace MGA_PC.KSP
             diagnostics.Add(dumpStatus + " " + lastDump);
             diagnostics.Add(file + " " + MgaLoc.Detail(message));
             diagnostics.Add(MgaLoc.Warp(warpInfo));
+            if (job?.Ordered != null)
+            {
+                if (job.WinningSeed.HasValue)
+                    diagnostics.Add(MgaLoc.T("Semente vencedora: ") + job.WinningSeed.Value);
+                diagnostics.Add(job.OrderMetrics);
+            }
             if (job != null && selected >= 0 && selected < job.Results.Count && job.Results[selected].BrakeDiagnostic != null)
                 diagnostics.Add(job.Results[selected].BrakeDiagnostic);
             if (plan != null)
@@ -567,6 +573,36 @@ namespace MGA_PC.KSP
             }
             if(!string.IsNullOrEmpty(nodes.Status)) diagnostics.Add(MgaLoc.English ? (nodes.Failed?MgaLoc.Detail(nodes.Status):MgaLoc.T("Detalhes dos nós no KSP.log")) : nodes.Status);
         }
+        void FlybyEditor()
+        {
+            if (flybyOrder.Count < ThemeGeometry.Legs(legs) - 1)
+            {
+                Link(MgaLoc.T("Adicionar flyby"), () => pickingFlyby = !pickingFlyby);
+                if (pickingFlyby)
+                {
+                    string last = flybyOrder.Count == 0 ? origin?.bodyName : flybyOrder.Last();
+                    foreach (var body in family)
+                    {
+                        string name = body.bodyName;
+                        if (name == last) continue;
+                        Link(name, () => { flybyOrder.Add(name); pickingFlyby = false; ResetSearch(); });
+                    }
+                }
+            }
+            else if (flybyOrder.Count < ThemeGeometry.FlybyLimit)
+                Label(MgaLoc.T("Aumente Máx. flybys para adicionar outro corpo."));
+            if (flybyOrder.Count == 0) return;
+            BeginHorizontal();
+            Link(MgaLoc.T("Remover último"), () =>
+            {
+                flybyOrder.RemoveAt(flybyOrder.Count - 1);
+                pickingFlyby = false;
+                ResetSearch();
+            });
+            Link(MgaLoc.T("Limpar sequência"), () => { flybyOrder.Clear(); pickingFlyby = false; ResetSearch(); });
+            EndHorizontal();
+        }
+
         void Drawer()
         {
             BeginHorizontal();
@@ -585,24 +621,31 @@ namespace MGA_PC.KSP
             Link(wide ? MgaLoc.T("Usar janela compacta") : MgaLoc.T("Ampliar janela"), () => wide = !wide);
             if (tab == 0)
             {
-                bool custom = Toggle(customVia, MgaLoc.T("Escolher corpos para flyby"));
-                if (custom != customVia)
-                    queue.Enqueue(() => customVia = custom);
-                if (customVia)
-                    foreach (var b in family)
-                    {
-                        if (destinations.Length > 0 && b == destinations[to % destinations.Length])
-                            continue;
-                        if (Toggle(via.Contains(b.bodyName), b.bodyName))
-                            via.Add(b.bodyName);
-                        else
-                            via.Remove(b.bodyName);
-                    }
-                bool nextGrid = Toggle(grid, MgaLoc.T("Mapa de partidas diretas"));
-                if (nextGrid != grid)
-                    queue.Enqueue(() => grid = nextGrid);
+                bool exact = Toggle(exactOrder, MgaLoc.T("Sequência exata de flybys"));
+                if (exact != exactOrder)
+                    queue.Enqueue(() => { exactOrder = exact; pickingFlyby = false; ResetSearch(); });
+                if (exactOrder) FlybyEditor();
+                else
+                {
+                    bool custom = Toggle(customVia, MgaLoc.T("Escolher corpos para flyby"));
+                    if (custom != customVia)
+                        queue.Enqueue(() => customVia = custom);
+                    if (customVia)
+                        foreach (var b in family)
+                        {
+                            if (destinations.Length > 0 && b == destinations[to % destinations.Length])
+                                continue;
+                            if (Toggle(via.Contains(b.bodyName), b.bodyName))
+                                via.Add(b.bodyName);
+                            else
+                                via.Remove(b.bodyName);
+                        }
+                    bool nextGrid = Toggle(grid, MgaLoc.T("Mapa de partidas diretas"));
+                    if (nextGrid != grid)
+                        queue.Enqueue(() => grid = nextGrid);
+                }
                 dsm = Toggle(dsm, MgaLoc.T("Uma manobra em trânsito por perna"));
-                multi = Toggle(multi, MgaLoc.T("Várias sementes de busca"));
+                if (!exactOrder) multi = Toggle(multi, MgaLoc.T("Várias sementes de busca"));
                 Link(MgaLoc.T("Tempo e margens automáticos"), () => { width = budget = margin = "auto"; budgetDays = null; invalidBudget = false; });
                 Field(MgaLoc.T("Partida mínima (+s)"), ref start);
                 bool preset = Array.IndexOf(Span, width) > 0;

@@ -6,7 +6,7 @@ namespace MGA_PC.KSP
 {
     internal static class ThemeGeometry
     {
-        public const int Width = 557, Height = 669, FlybyLimit = 4;
+        public const int Width = 557, Height = 669, FlybyLimit = Search.OrderedSearch.MaxFlybys;
         public const string Automatic = "auto";
         public static int Legs(string saved) => int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
             ? Math.Min(FlybyLimit + 1, Math.Max(1, n)) : 3;

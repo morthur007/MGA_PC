@@ -416,6 +416,8 @@ namespace MGA_PC.KSP
                 order = sort,
                 clean = clean,
                 customVia = customVia,
+                exactOrder = exactOrder,
+                flybyOrder = flybyOrder.ToArray(),
                 previewMoon = previewMoon,
                 tab = tab,
                 selected = selected,
@@ -483,6 +485,8 @@ namespace MGA_PC.KSP
             stageLabel = "";
             lastReconcile = null;
             via.Clear();
+            flybyOrder.Clear();
+            exactOrder = false;
             ResetView();
         }
         void Bind()
@@ -558,7 +562,9 @@ namespace MGA_PC.KSP
             keep = m.keep;
             autoDump = m.autoDump;
             multi = m.multi;
-            grid = m.grid;
+            exactOrder = m.exactOrder;
+            if (m.flybyOrder != null) flybyOrder.AddRange(m.flybyOrder);
+            grid = m.grid && !exactOrder;
             dsm = m.dsm;
             tcm = m.tcm;
             maxTcm = m.max;

@@ -48,6 +48,8 @@ namespace MGA_PC.KSP
         const string DefaultSearchMilliseconds = "10000";
         string start = "120", width = ThemeGeometry.Automatic, budget = "auto", milliseconds = DefaultSearchMilliseconds, margin = "10", legs = "3", apo = "95%";
         string message = "", file = "";
+        bool exactOrder, pickingFlyby;
+        readonly List<string> flybyOrder = new List<string>();
         readonly HashSet<string> via = new HashSet<string>();
         readonly ConcurrentQueue<Action> queue = new ConcurrentQueue<Action>();
         readonly NodeChain nodes = new NodeChain();
@@ -281,7 +283,11 @@ namespace MGA_PC.KSP
                 int old = ThemeGeometry.Legs(legs) - 1;
                 int n = Toolbar(old, Counts);
                 if (n != old)
-                    queue.Enqueue(() => legs = (n + 1).ToString(CultureInfo.InvariantCulture));
+                    queue.Enqueue(() =>
+                    {
+                        legs = (n + 1).ToString(CultureInfo.InvariantCulture);
+                        if (exactOrder) ResetSearch();
+                    });
                 if (Button(windowDisplay))
                     queue.Enqueue(() => chooseWindow = !chooseWindow);
                 EndHorizontal();
@@ -295,6 +301,13 @@ namespace MGA_PC.KSP
                 }
                 ArrivalControls(false);
 
+                if (exactOrder)
+                {
+                    Label(orderLabel);
+                    if (orderWarning != null) Tint(orderWarning, Amber);
+                    if (orderWindow != null) Label(orderWindow);
+                    if (orderWait != null) Label(orderWait);
+                }
                 CompareCards();
             }
             if (submit)
@@ -321,7 +334,7 @@ namespace MGA_PC.KSP
                     Name = Ship?.vesselName,
                     Parent = a.referenceBody.bodyName,
                     Vessel = tracking ? (StateVector?)null : KspOrbitAdapter.At(Ship.orbit, epoch),
-                    Grid = grid,
+                    Grid = grid && !exactOrder,
                     Start = Num(start),
                     Budget = budget == "auto" ? 0 : Num(budget),
                     Margin = margin == "auto" ? 0 : 1000 * Num(margin),
@@ -331,8 +344,19 @@ namespace MGA_PC.KSP
                     Multi = multi,
                     Capture = capture != 0
                 };
+                if (exactOrder)
+                {
+                    string issue = task.SetOrder(flybyOrder, width == "auto");
+                    if (issue != null)
+                    {
+                        ResetSearch();
+                        notice = issue;
+                        failure = true;
+                        return;
+                    }
+                }
                 if (budget == "auto")
-                    task.Budget = Search.Arrival.Budget(task.From, task.To, task.Legs);
+                    task.Budget = task.Ordered?.Budget ?? Search.Arrival.Budget(task.From, task.To, task.Legs);
                 task.Width = ThemeGeometry.WindowSeconds(width, Search.Arrival.Window(task.From, task.To));
                 if (margin == "auto")
                 {
