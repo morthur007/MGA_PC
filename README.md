@@ -1,94 +1,117 @@
 # MGA_PC
 
-**Plan gravity assists and build maneuver nodes in Kerbal Space Program.**
+**Plan multi-gravity-assist routes and build closed-loop maneuver nodes inside Kerbal Space Program.**
 
 ![Beta version](https://img.shields.io/badge/version-0.9.2.1--beta-167f99)
 ![Classic compatibility](https://img.shields.io/badge/KSP-1.12.5-345069)
 ![Retooled compatibility](https://img.shields.io/badge/Retooled-1.13.0-345069)
 [![License](https://img.shields.io/badge/license-MPL--2.0-497e63)](LICENSE)
 
+[Releases](https://github.com/morthur007/MGA_PC/releases) · [SpaceDock](https://spacedock.info/mod/5002/MGA_PC) · [KSP Forum](https://forum.kerbalspaceprogram.com/topic/232384-1125-retooled-1130-mga_pc-v090-beta-in-game-multi-gravity-assist-planner-stock-opm/) · [Issues](https://github.com/morthur007/MGA_PC/issues) · CKAN: `MGAPC`
+
 ## Overview
 
-MGA_PC searches for multi-gravity-assist trajectories from your vessel’s orbit. Its closed-loop node builder reads the patched conics KSP predicts after each maneuver and adjusts the next node to match the plan. It discovers bodies from the loaded system, so the same search works with stock bodies and planet packs such as Outer Planets Mod (OPM).
+MGA_PC searches for multi-gravity-assist trajectories directly from your vessel’s current orbit—no Alt-Tab, no MATLAB runtime, no external web app. Its closed-loop node builder reads back the patched conics KSP predicts after each maneuver and refits downstream nodes to match the plan. Bodies are discovered from the loaded solar system, so the same search runs on Stock, Outer Planets Mod (OPM), JNSQ, Real Solar System (RSS) and other Kopernicus packs that use KSP’s patched conics.
 
 ## Key features
 
-- Compare direct transfers and routes with up to four flybys. A stratified search reserves work for deeper routes.
-- Compare trip and arrival Δv separately. Choose a flyby, an elliptical capture, or a low or high circular orbit.
-- Check for unwanted moon encounters along the way. At the destination, compare direct capture with a braking flyby of a large moon.
-- Inspect altitude margins, flight time and burns. Apply one node or a chain and review the actual game patches for drift.
-- Use the same compact IMGUI controls in Plan, Inspect and Fly. The built-in MgaTheme draws the interface without an external UI pack.
+- **Up to 4 flybys in parallel:** stratified search alternates energy-based and transfer-time-aware sequence rankings so shorter inner-system chains are not crowded out by multi-decade outer detours.
+- **Separate trip and arrival Δv:** choose **Flyby**, **Low circular**, **Ellipse (min Δv)** or **High circular**. Circular objectives schedule and verify both the capture/apsis-setting burn and the final circularization burn, including after lunar braking.
+- **Moon braking at arrival:** compares direct capture against braking flybys of major moons (such as Laythe/Tylo/Vall at Jool, Karen at Plock, and Ganymede/Callisto in RSS) with terrain and atmosphere clearance margins (`pqsController.radiusMax`).
+- **Closed-loop node builder:** uses an iterative next-encounter flyby refit, guards against orbit drift across dynamic on-rails warp, handles in-place node updates, and adds `MoonAim` recovery warnings when upstream residuals shift a lunar pass.
+- **Stock KSP-inspired UI (`MgaTheme`):** compact built-in IMGUI interface with **Plan**, **Inspect** and **Fly** tabs, collapsible **Advanced / Diagnostics**, no external UI dependencies, and full English / PT-BR localization.
 
 ## Screenshots
 
-**Plan** — Compare routes by transfer cost, arrival cost and duration.
+**Plan** — Routes ranked by trip cost, arrival cost and duration (stock KSP, Low circular at 15,000 km). `Kerbin → Duna → Kerbin → Jool` is selected with **Brake at Laythe −1,353.3 m/s** compared to direct capture (`3,406.8 m/s`).
 
-![Plan tab with a selected route](docs/images/plan-tab.png)
+![Plan tab with a selected route](docs/images/plan-v0921.png)
 
-**Inspect** — Review arrival options and the maneuver sequence.
+**Inspect** — Direct capture (`1,765.6 m/s`) vs. braking at Laythe (`412.4 m/s`: `8.7 m/s` aim + `403.7 m/s` capture + `0.0 m/s` circularization) for the same 15,000 km Low circular objective (`2,053.5 m/s` total route, `4y 266d`).
 
-![Inspect tab with the arrival comparison](docs/images/inspect-tab.png)
+![Inspect tab with the arrival comparison](docs/images/inspect-v0921.png)
 
-**Fly** — Check the next burn and the progress of the chain.
+**Fly** — Next burn (`1,636.3 m/s` Kerbin ejection) and full 6-node progress for `Kerbin → Duna → Kerbin → Jool → Laythe → Jool` applied with sub-mm periapsis error.
 
-![Fly tab with upcoming maneuvers](docs/images/fly-tab.png)
+![Fly tab with upcoming maneuvers](docs/images/fly-v0921.png)
 
 ## Compatibility and downloads
 
-Choose **one** archive from [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) for [v0.9.2.1-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2.1-beta). Both builds use the same plugin folder.
+One multiversioned archive covers both **KSP 1.12.5 Classic** and **KSP1 Retooled 1.13.0** via Retooled plugin multiversioning.
 
-| Game | Archive | Distribution |
-|---|---|---|
-| KSP 1.12.5 Classic | `MGA_PC-0.9.2.1-beta-KSP1.12.5.zip` | Primary SpaceDock and CKAN target |
-| KSP1 Retooled 1.13.0 | `MGA_PC-0.9.2.1-beta-Retooled1.13.0.zip` | Separate manual download |
+| Platform | Download / Install | Notes |
+| --- | --- | --- |
+| KSP 1.12.5 Classic & Retooled 1.13.0 | `MGA_PC-0.9.2.1-beta.zip` | [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) or [SpaceDock](https://spacedock.info/mod/5002/MGA_PC) |
+| KSP 1.12.5 Classic (CKAN) | Identifier: `MGAPC` | Synced from SpaceDock |
 
-**Never mix the DLLs.** Stock and OPM have flight recordings from Retooled. Other Kopernicus packs depend on the orbital and terrain data they provide. Use KSP’s patched conics. Principia trajectories are unsupported.
+`GameData/MGA_PC/Plugins/` ships three native `net472` assemblies (no `netstandard` dependencies): `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll`. Classic 1.12.5 skips `.zRetooled.dll` (requires `KSP 1.13.0`), while Retooled 1.13.0 selects it automatically.
+
+Validated in-game on Stock, OPM (end-to-end to Plock), JNSQ and RSS (including Earth-return trajectories). Other Kopernicus packs depend on their orbital and terrain data. **Patched conics only** — Principia is unsupported.
 
 ## Installation
 
+### Via CKAN (KSP 1.12.5 Classic)
+Search for **`MGAPC`** in CKAN and install it normally.
+
+### Manual installation (Classic 1.12.5 & Retooled 1.13.0)
 1. Back up your save and close the game.
-2. On upgrade, move the previous `GameData/MGA_PC` folder outside the game first. Keep any exports and dumps you want.
-3. Merge the archive’s `GameData` into the game root. Check that `GameData/MGA_PC/Plugins/` contains exactly one matching pair of `MGA_PC.Core.dll` and `MGA_PC.KSP.dll`.
-4. Load your vessel and open MGA_PC from the toolbar. Plans and flight preferences are stored in the save. After restoring a quicksave (F5/F9), open **Fly**, click **Validate saved nodes** and check the map before making corrections.
+2. On upgrade, move the previous `GameData/MGA_PC` folder out of the game first (keep any dumps/exports you want).
+3. Extract `MGA_PC-0.9.2.1-beta.zip` into the game root so `GameData/MGA_PC/Plugins/` contains all three DLLs: `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll`.
+4. Load your vessel and open MGA_PC from the toolbar. Plans and preferences are stored in the save. After restoring a quicksave (F5/F9), open **Fly**, click **Validate saved nodes** and check the map before burning.
 
 ## Quick start
 
-1. **Plan** from a stable orbit with the throttle closed. Pick a destination orbiting the same parent. Leave the window on Automatic. The default is three legs (two flybys). Set **Max flybys** to **0** for a direct transfer first.
-2. Choose an **Arrival objective**. Enable **Lunar braking** to check the top candidates.
-3. Set **Altitude (km)** on **Plan** for circular objectives. **Low circular** sets periapsis altitude (0 uses the safe floor). **High circular** sets the parking altitude at apoapsis (0 uses the geometric mean of the safe periapsis and SOI radii, minus the body radius). **Adjusted** flags values clamped between the safe floor and 85% of the altitude at the SOI boundary. Changing the objective or altitude resets the search to **Plan**. Search, then **Inspect** the arrival cost, periapsis and moon warnings.
-4. **Apply** the chain and confirm any replacement. Eligible vessels briefly enter 5× on-rails warp while MGA_PC refits the selected route. Verify the map before burning.
-5. **Fly** the maneuvers yourself. Review the next burn and request a trajectory correction maneuver (TCM) if the projected encounter drifts.
+1. **Plan** from a stable orbit with the throttle closed. Pick a destination orbiting the same parent and leave the window on Automatic. Try **Max flybys** set to **0** first for a direct transfer, then raise it up to **4**.
+2. Choose an **Arrival objective** and set **Altitude (km)** (`0` uses the safe floor for **Low circular**, or the geometric-mean altitude between safe periapsis and SOI for **High circular**). Enable **Lunar braking** to evaluate braking moons on the top eligible candidates.
+3. Click **Search routes**, then open **Inspect** to compare direct capture against available moons, periapsis margins and any warnings. Changing the objective or altitude resets the search to **Plan**.
+4. **Apply** the chain and confirm any replacement. Eligible vessels briefly enter the lowest available on-rails warp rate above `1×` (`5×` in Stock/OPM, `10×` in RSS, or your pack’s lowest rate) while MGA_PC refits the sequence. Check the map before burning.
+5. **Fly** the burns manually (or with MechJeb2 / SAS). **After entering or exiting an SOI, click Re-sync** to realign the remaining maneuvers with the new trajectory (lowering warp across SOI crossings reduces drift; remove expired past nodes before re-syncing).
 
 ## Language
 
-English is the default. Select Brazilian Portuguese (PT-BR) under **Advanced / Diagnostics → Language**. Each save remembers UI preferences for up to 32 vessels. The matching key (`systemKey`) includes KSP and Unity versions and each body’s name, gravitational parameter and radius. A different key after a game or planet pack update can reset the UI to English. The plugin version alone does not change the key. Enter decimals with a dot or comma and omit thousands separators.
+English is the default. Switch to **Brazilian Portuguese (PT-BR)** under **Advanced / Diagnostics → Language**. Each save stores UI preferences for up to 32 vessels using a `systemKey` (KSP/Unity version and each body’s name, gravitational parameter and radius); updating the game or planet pack can reset the preference to English. Decimals accept either a dot or comma (omit thousands separators).
+
+![MGA_PC UI in Brazilian Portuguese](docs/images/ptbr-v0921.png)
 
 ## Beta limitations
 
-- The solver models instantaneous burns. Long burns, timing errors and changes in the vessel’s orbit can move later encounters. Automated burn execution and carrying errors into later nodes are planned Fly features.
-- High circular includes an estimate for circularization after capture. The applied chain stops at the ellipse. Lunar braking can also end in an ellipse without a final capture burn.
-- Four flybys and a braking moon can use the six-encounter budget. The game may expose fewer patches. A bounded search can miss better routes.
-- Safety checks use `pqsController.radiusMax` when available. They do not sample terrain along the ground track. Choose extra altitude near small airless worlds, especially if a pack reports an uncertain terrain bound.
+- **Lunar braking coverage:** checks the top 3 eligible routes only (before UI sorting), so routes ranked #4 or lower will not show a braking-moon badge even if a viable moon pass exists.
+- **Patched-conic limit:** long lunar-assisted chains with 2-burn circularization consume extra conic patches—raise KSP’s patched-conic limit to `5` or `6` for those routes.
+- **Final-approach sensitivity:** the final leg just before outer-body SOIs (such as Plock) is very sensitive to timing and warp drift. Avoid high time-warp directly across SOI boundaries and use **Re-sync** after transitions.
+- **Exact arrival altitude:** target arrival orbits are currently enforced at an exact altitude (e.g., exact `150 km` at Plock), which is difficult to match literally in-game; relaxed tolerances are planned for v1.0.
+- **Instantaneous burns & manual flight:** finite-burn length and timing errors can shift downstream encounters. Use **Resync / TCM** after imperfect burns.
+- **Terrain bounds:** clearance checks use `pqsController.radiusMax` when available rather than sampling the ground track. Leave extra margin around small airless worlds.
+- **Duration formatting:** duration labels currently use Kerbin-length years on non-stock calendars (e.g., RSS).
+- **Bounded search & CLI language:** the search is bounded and can miss better routes; `MGA_PC.Cli diff-dump` prints in Portuguese for now.
 
 ## CLI diagnostics
 
-Save a dump from Advanced / Diagnostics under `GameData/MGA_PC/PluginData/dumps/`. The CLI currently prints `diff-dump` results in Portuguese. English output is planned after beta. From the source root, pass the directory containing all four JSON files to the .NET 8 CLI.
+Save a dump from **Advanced / Diagnostics → Save dump** (stored under `GameData/MGA_PC/PluginData/dumps/`). Dumps record warp/packed state, rebuild generation, live-vs-rebuild orbital deltas and `flyby_refit` / `flyby_after` / `frame_check` log fields. From the source root, pass the dump directory containing all four JSON files to the .NET 8 CLI:
 
 ```sh
 dotnet run --project MGA_PC.Cli -c Release -- diff-dump "$DUMP_DIR"
 ```
 
-See [Troubleshooting](docs/TROUBLESHOOTING.md) for verdicts, recovery steps and what to include in a GitHub issue.
+See [Troubleshooting](docs/TROUBLESHOOTING.md) for verdicts, recovery steps and what to attach to an issue.
 
 ## Building and packaging
 
 ```sh
+# Unit tests (no game DLLs required)
 dotnet test -c Release
-dotnet build MGA_PC.KSP -c Release -t:Rebuild -p:KSP_DIR="$GAME_ROOT"
+
+# Classic 1.12.5 build
+dotnet build MGA_PC.KSP -c Release -t:Rebuild -p:KSP_DIR="$KSP_CLASSIC"
+
+# Retooled 1.13.0 variant (rename output to MGA_PC.KSP.zRetooled.dll when staging)
+dotnet build MGA_PC.KSP -c Release -t:Rebuild -p:KSP_DIR="$KSP_RETOOLED" -p:MgaTarget=Retooled
+
+# Build the multiversioned release zip and clean MPL-2.0 source archive
+python3 release/package.py
 ```
 
-The solution runs without game DLLs. The plugin build needs your matching installation. See [Building](https://github.com/morthur007/MGA_PC/blob/v0.9.2.1-beta/docs/BUILDING.md), [Architecture](https://github.com/morthur007/MGA_PC/blob/v0.9.2.1-beta/docs/ARCHITECTURE.md) and [Performance](https://github.com/morthur007/MGA_PC/blob/v0.9.2.1-beta/docs/PERFORMANCE.md).
+See [Building](https://github.com/morthur007/MGA_PC/blob/main/docs/BUILDING.md), [Architecture](https://github.com/morthur007/MGA_PC/blob/main/docs/ARCHITECTURE.md) and [Performance](https://github.com/morthur007/MGA_PC/blob/main/docs/PERFORMANCE.md).
 
 ## License and source
 
-MGA_PC is released under the [Mozilla Public License 2.0](LICENSE). Matching source is distributed as `MGA_PC-0.9.2.1-beta-source.zip`. See [third-party notices](THIRD_PARTY_NOTICES.md), the [changelog](CHANGELOG.md) and [contribution guide](https://github.com/morthur007/MGA_PC/blob/v0.9.2.1-beta/CONTRIBUTING.md). Use [GitHub Issues](https://github.com/morthur007/MGA_PC/issues) to report problems.
+MGA_PC is licensed under the [Mozilla Public License 2.0](LICENSE). Matching source ships alongside releases as `MGA_PC-0.9.2.1-beta-source.zip`. See [third-party notices](THIRD_PARTY_NOTICES.md), [changelog](CHANGELOG.md) and the [contribution guide](https://github.com/morthur007/MGA_PC/blob/main/CONTRIBUTING.md). Report bugs and test reports on [GitHub Issues](https://github.com/morthur007/MGA_PC/issues) or in the [KSP Forum thread](https://forum.kerbalspaceprogram.com/topic/232384-1125-retooled-1130-mga_pc-v090-beta-in-game-multi-gravity-assist-planner-stock-opm/).

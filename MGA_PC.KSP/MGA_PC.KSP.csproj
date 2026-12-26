@@ -12,6 +12,9 @@
     <DebugType>none</DebugType>
     <Managed Condition="'$(KSP_ROOT)'!='' and '$(Managed)'==''">$(KSP_ROOT)/KSP_x64_Data/Managed</Managed>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MgaTarget)' == 'Retooled'">
+    <DefineConstants>$(DefineConstants);KSP_RETOOLED;UNITY_6_7</DefineConstants>
+  </PropertyGroup>
   <Target Name="ValidateGameReferences" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(Managed)'==''" Text="Set KSP_DIR to the game root (-p:KSP_DIR=...) or supply KSP_ROOT or Managed." />
     <Error Condition="!Exists('$(Managed)/Assembly-CSharp.dll')" Text="KSP managed assemblies not found in $(Managed). Check KSP_DIR or override Managed." />

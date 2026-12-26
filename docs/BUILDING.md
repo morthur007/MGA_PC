@@ -46,4 +46,4 @@ python3 release/package.py
 
 The script needs Python 3 and Git. It builds with warnings as errors, checks the extracted release contents and validates the source checkout. By default it writes ZIPs beside the checkout. Set `MGA_RELEASE_OUT` to use a separate output directory. The source archive includes Git history. Review commit identities, deleted files and sample recordings before distribution.
 
-Publish both plugin archives and the source together. Submit only `MGA_PC-0.9.2.1-beta-KSP1.12.5.zip` to SpaceDock and NetKAN. If both builds share one GitHub release, require an exact Classic asset filter so CKAN cannot select the Retooled or source archive. Verify both feed URLs against the public repository.
+Publish the single multiversioned plugin archive (`MGA_PC-0.9.2.1-beta.zip`) and the source archive (`MGA_PC-0.9.2.1-beta-source.zip`) together. Upload the single plugin archive to SpaceDock for CKAN (`MGAPC`). Keep `release/1.12.5.version` and `release/1.13.0.version` updated alongside `release/MGA_PC.version` so older installs checking those feed URLs do not hit 404.

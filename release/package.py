@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Build two non-overlapping release archives and a self-contained Git checkout."""
+"""Build a multiversioned release archive and a self-contained Git checkout."""
 import json
 import os
 from pathlib import Path
@@ -11,7 +11,8 @@ root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 destination = Path(os.environ.get('MGA_RELEASE_OUT', root.parent))
 destination.mkdir(parents=True, exist_ok=True)
-prefix = destination / 'MGA_PC-0.9.2.1-beta-'
+version = '0.9.2.1-beta'
+prefix = destination / f'MGA_PC-{version}'
 docs = ['README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/TROUBLESHOOTING.md']
 
 
@@ -19,18 +20,18 @@ def git(*args, cwd=root):
     return subprocess.check_output(['git', *args], cwd=cwd, text=True).strip()
 
 
-def pack(base, name):
-    archive = Path(str(prefix) + name + '.zip')
+def pack(base, suffix=None):
+    archive = Path(f'{prefix}-{suffix}.zip' if suffix else f'{prefix}.zip')
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
         for p in sorted(base.rglob('*')):
             if p.is_file():
                 z.write(p, p.relative_to(base))
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
-        dest = base.parent / ('check-' + name)
+        dest = base.parent / ('check-' + (suffix or 'plugin'))
         z.extractall(dest)
         for n in z.namelist():
-            assert not set(Path(n).parts).intersection({'obj','bin','TestResults','.vs'})
+            assert not set(Path(n).parts).intersection({'obj', 'bin', 'TestResults', '.vs'})
             if '.git' not in Path(n).parts:
                 data = (dest / n).read_bytes()
                 for path in (str(Path.home()), str(root)):
@@ -39,46 +40,70 @@ def pack(base, name):
     return dest
 
 
-if git('status','--porcelain'):
+def build(env_var, output, extra_props=()):
+    cmd = [
+        'dotnet', 'build', 'MGA_PC.KSP', '-c', 'Release', '-t:Rebuild',
+        '-p:KSP_ROOT=' + os.environ[env_var],
+        '-p:OutputPath=' + str(output) + '/',
+        '-p:DebugType=None',
+        '-p:ContinuousIntegrationBuild=false',
+        '-warnaserror',
+        *extra_props,
+    ]
+    subprocess.run(cmd, check=True)
+    return output
+
+
+if git('status', '--porcelain'):
     raise SystemExit('Commit changes before packaging')
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    for env, name, game in [('KSP_CLASSIC','KSP1.12.5','1.12.5'),('KSP_RETOOLED','Retooled1.13.0','1.13.0')]:
-        folder = tmp / name
-        target = folder / 'GameData/MGA_PC'
-        plugins = target / 'Plugins'
-        plugins.mkdir(parents=True)
-        output = tmp / ('build-' + game)
-        subprocess.run(['dotnet','build','MGA_PC.KSP','-c','Release','-t:Rebuild',
-                        '-p:KSP_ROOT='+os.environ[env],'-p:OutputPath='+str(output)+'/',
-                        '-p:DebugType=None','-p:ContinuousIntegrationBuild=false','-warnaserror'],check=True)
-        for dll in ('MGA_PC.Core.dll','MGA_PC.KSP.dll'):
-            (plugins / dll).write_bytes((output / dll).read_bytes())
-        for doc in docs:
-            (target / doc).parent.mkdir(parents=True, exist_ok=True)
-            (target / doc).write_bytes((root / doc).read_bytes())
-        (target / 'MGA_PC.version').write_bytes((root / 'release' / (game+'.version')).read_bytes())
-        check = pack(folder,name) / 'GameData/MGA_PC'
-        assert all((check / d).read_bytes()==(root / d).read_bytes() for d in docs)
-        expected = set(docs) | {'MGA_PC.version', 'Plugins/MGA_PC.Core.dll', 'Plugins/MGA_PC.KSP.dll'}
-        actual = {str(p.relative_to(check).as_posix()) for p in check.rglob('*') if p.is_file()}
-        assert actual == expected, actual ^ expected
-        for dll in ('MGA_PC.Core.dll', 'MGA_PC.KSP.dll'):
-            assert (check / 'Plugins' / dll).read_bytes() == (output / dll).read_bytes()
-        meta = json.loads((check / 'MGA_PC.version').read_text())
-        for key in ('KSP_VERSION','KSP_VERSION_MIN','KSP_VERSION_MAX'):
-            assert '.'.join(str(meta[key][k]) for k in ('MAJOR','MINOR','PATCH')) == game
+    out_classic = build('KSP_CLASSIC', tmp / 'build-1.12.5')
+    out_retooled = build('KSP_RETOOLED', tmp / 'build-1.13.0', ['-p:MgaTarget=Retooled'])
+
+    folder = tmp / 'plugin'
+    target = folder / 'GameData/MGA_PC'
+    plugins = target / 'Plugins'
+    plugins.mkdir(parents=True)
+
+    dll_sources = {
+        'MGA_PC.Core.dll': out_classic / 'MGA_PC.Core.dll',
+        'MGA_PC.KSP.dll': out_classic / 'MGA_PC.KSP.dll',
+        'MGA_PC.KSP.zRetooled.dll': out_retooled / 'MGA_PC.KSP.dll',
+    }
+    assert dll_sources['MGA_PC.KSP.dll'].read_bytes() != dll_sources['MGA_PC.KSP.zRetooled.dll'].read_bytes(), \
+        'Classic and Retooled plugin DLLs must differ'
+
+    for dst_name, src_path in dll_sources.items():
+        (plugins / dst_name).write_bytes(src_path.read_bytes())
+    for doc in docs:
+        (target / doc).parent.mkdir(parents=True, exist_ok=True)
+        (target / doc).write_bytes((root / doc).read_bytes())
+    (target / 'MGA_PC.version').write_bytes((root / 'release/MGA_PC.version').read_bytes())
+
+    check = pack(folder) / 'GameData/MGA_PC'
+    assert all((check / d).read_bytes() == (root / d).read_bytes() for d in docs)
+    expected = set(docs) | {'MGA_PC.version'} | {f'Plugins/{name}' for name in dll_sources}
+    actual = {str(p.relative_to(check).as_posix()) for p in check.rglob('*') if p.is_file()}
+    assert actual == expected, actual ^ expected
+    for dst_name, src_path in dll_sources.items():
+        assert (check / 'Plugins' / dst_name).read_bytes() == src_path.read_bytes()
+    meta = json.loads((check / 'MGA_PC.version').read_text(encoding='utf-8'))
+    ver = lambda key: '.'.join(str(meta[key][k]) for k in ('MAJOR', 'MINOR', 'PATCH'))
+    assert ver('KSP_VERSION_MIN') == '1.12.5'
+    assert ver('KSP_VERSION_MAX') == '1.13.0'
+
     src = tmp / 'src/MGA_PC'
-    git('clone','--quiet','--no-hardlinks','--no-local',str(root),str(src))
-    git('remote','remove','origin',cwd=src)
+    git('clone', '--quiet', '--no-hardlinks', '--no-local', str(root), str(src))
+    git('remote', 'remove', 'origin', cwd=src)
     # Local clone reflogs can include the absolute source path.
-    git('reflog','expire','--expire=all','--all',cwd=src)
-    check = pack(src.parent,'source') / 'MGA_PC'
+    git('reflog', 'expire', '--expire=all', '--all', cwd=src)
+    check = pack(src.parent, 'source') / 'MGA_PC'
     tracked = set(git('ls-files', '-z').rstrip('\0').split('\0'))
     extracted = {p.relative_to(check).as_posix() for p in check.rglob('*')
                  if p.is_file() and p.relative_to(check).parts[0] != '.git'}
     assert tracked == extracted, tracked ^ extracted
-    git('fsck','--full',cwd=check)
-    assert git('rev-parse','HEAD',cwd=check)==git('rev-parse','HEAD')
-    assert not git('status','--porcelain',cwd=check)
-    print('Clean checkout',git('rev-parse','--short','HEAD',cwd=check))
+    git('fsck', '--full', cwd=check)
+    assert git('rev-parse', 'HEAD', cwd=check) == git('rev-parse', 'HEAD')
+    assert not git('status', '--porcelain', cwd=check)
+    print('Clean checkout', git('rev-parse', '--short', 'HEAD', cwd=check))

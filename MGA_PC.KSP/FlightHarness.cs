@@ -11,8 +11,6 @@ using KSP.UI.Screens;
 using UnityEngine;
 using static UnityEngine.GUILayout;
 
-[assembly: KSPAssembly("MGA_PC", 0, 9)]
-
 namespace MGA_PC.KSP
 {
     [KSPAddon(KSPAddon.Startup.EveryScene, false)]
