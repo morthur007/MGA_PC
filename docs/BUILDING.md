@@ -27,15 +27,19 @@ Check the final NUnit count and the process exit code. Run from a clean checkout
 MGA_PC.KSP targets .NET Framework 4.7.2 and C# 7.3. Set `KSP_CLASSIC` and `KSP_RETOOLED` to separate game roots. The project only reads their managed assemblies. Use a new output directory for each target.
 
 ```sh
-dotnet build MGA_PC.KSP -c Release -t:Rebuild -p:KSP_DIR="$KSP_CLASSIC" -p:OutputPath="$PWD/dist/classic/"
-dotnet build MGA_PC.KSP -c Release -t:Rebuild -p:KSP_DIR="$KSP_RETOOLED" -p:OutputPath="$PWD/dist/retooled/"
+dotnet build MGA_PC.KSP -c Release -t:Rebuild -warnaserror -p:KSP_DIR="$KSP_CLASSIC" -p:OutputPath="$PWD/dist/classic/"
+dotnet build MGA_PC.KSP -c Release -t:Rebuild -warnaserror -p:MgaTarget=Retooled -p:KSP_DIR="$KSP_RETOOLED" -p:OutputPath="$PWD/dist/retooled/"
 ```
 
 An explicit `KSP_ROOT` takes precedence over `KSP_DIR`. Clear conflicting environment values. By default the build looks under `KSP_x64_Data/Managed`. Use `-p:Managed="$MANAGED_DIR"` for a different layout. The directory must include Assembly-CSharp and the matching Unity modules listed in the project file. The build uses Microsoft.NETFramework.ReferenceAssemblies unless FrameworkPathOverride supplies the targeting assemblies.
 
 ## Package a release
 
-Tag the reviewed release commit `v0.9.2.2-beta`. Both feeds in `release/` point to `morthur007/MGA_PC`. Keep KSP-AVC `VERSION` numeric with integer `MAJOR`, `MINOR`, `PATCH` and `BUILD` (0.9.2.2). Keep `ALLOW_PRE_RELEASE` true. The beta suffix belongs in the tag, informational version and archive names.
+The current candidate is `0.9.3-beta` (unreleased). In-game checks remain open in [the changelog](../CHANGELOG.md). The offline CI job runs the solution tests and the UTF-8 UI check without game DLLs.
+
+Edit `Version` in the root `Directory.Build.props` to set the release version. MSBuild derives the Core and KSP assembly and file versions (`0.9.3.0`) and the three numeric components used by the Classic and Retooled loader attributes. The informational version and archive names retain the beta suffix.
+
+Keep the numeric `VERSION` object in all three feeds synchronized, including integer `BUILD` (zero for this beta). Preserve each feed’s game compatibility range. The packager validates these fields and the current release references in the documentation before building. The README badge and both archive names must match the candidate. Historical CKAN references keep their original version.
 
 Check URLs, commit reviewed changes and run the packager with a clean tree. Set both game paths in the environment. Remove any inherited Managed override so each build resolves its own game assemblies.
 
@@ -46,4 +50,4 @@ python3 release/package.py
 
 The script needs Python 3 and Git. It builds with warnings as errors, checks the extracted release contents and validates the source checkout. By default it writes ZIPs beside the checkout. Set `MGA_RELEASE_OUT` to use a separate output directory. The source archive includes Git history. Review commit identities, deleted files and sample recordings before distribution.
 
-Publish the single multiversioned plugin archive (`MGA_PC-0.9.2.2-beta.zip`) and the source archive (`MGA_PC-0.9.2.2-beta-source.zip`) together. Upload the single plugin archive to SpaceDock for CKAN (`MGAPC`). Keep `release/1.12.5.version` and `release/1.13.0.version` updated alongside `release/MGA_PC.version` so older installs checking those feed URLs do not hit 404.
+The local outputs are `MGA_PC-0.9.3-beta.zip` (one plugin archive for both editions) and `MGA_PC-0.9.3-beta-source.zip` (source checkout). The game archive uses `release/MGA_PC.version`. The two older URLs in `release/1.12.5.version` and `release/1.13.0.version` remain available to existing installs. Packaging does not tag, push or publish anything.

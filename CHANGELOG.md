@@ -1,6 +1,26 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.3-beta] - Unreleased
+
+This candidate still requires in-game validation. The plugin supports KSP patched conics only.
+
+### Changes
+
+- Evaluate lunar braking on all eligible routes. Automatically select the best saving above 1 m/s, update totals and ranking when switching to direct capture, and report insufficient conic patch limits.
+- Use the active KSP calendar for dates, durations and the maximum flight time in days. Keep saved limits in seconds. Scale search presets to the selected bodies and default new searches to 10 seconds before lunar evaluation.
+- Limit expensive flight UI refreshes to three per real second during steady warp. Warn when the estimated ejection burn exceeds 5% of the parking orbit period.
+- Add offline epoch regressions, shared assembly versioning and CI checks for tests and UI translations.
+
+### Flight behavior to check
+
+Short, Standard and Long search windows use 0.1875, 0.75 and 2.25 times the automatic window. Existing numeric widths and search budgets remain unchanged. High circular schedules the transfer and final circularization when required. Automatic warp uses the lowest available on-rails rate above 1× for eligible vessels.
+
+### Pending in-game validation before release
+
+- **Classic 1.12.5, Stock or JNSQ.** Load an older save. Check saved search limits, calendar dates, a direct route, two flybys, node edits, a TCM and quickload. Compare frame time and allocations with the window open and closed at high warp.
+- **Retooled 1.13.0, OPM.** Compare lunar braking with direct capture at Jool, including a route outside the first three. Check the patch warning at limits 3 and 6, the ranked total, applied burns and final high circular orbit. Confirm that the selected plugin variant loads.
+- **Retooled 1.13.0, RSS with Kronometer.** Compare displayed dates with the game clock, check day-based limits and window presets, verify the lowest available on-rails rate during application, and test the long-burn warning with and without an active engine.
+- Check both UI languages and verify the packaged plugin loads in each edition using patched conics. Record results before tagging.
 
 ## [0.9.2.2-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2.2-beta) - 2026-12-25
 
