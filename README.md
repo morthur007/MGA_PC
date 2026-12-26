@@ -42,7 +42,7 @@ One multiversioned archive covers both **KSP 1.12.5 Classic** and **KSP1 Retoole
 | Platform | Download / Install | Notes |
 | --- | --- | --- |
 | KSP 1.12.5 Classic & Retooled 1.13.0 | `MGA_PC-0.9.2.2-beta.zip` | [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) or [SpaceDock](https://spacedock.info/mod/5002/MGA_PC) |
-| KSP 1.12.5 Classic (CKAN) | Identifier: `MGAPC` | Synced from SpaceDock |
+| KSP 1.12.5 Classic & Retooled 1.13.0 (CKAN) | Identifier: `MGAPC` | Starting with `0.9.2.2-beta` (synced from SpaceDock) |
 
 `GameData/MGA_PC/Plugins/` ships three native `net472` assemblies (no `netstandard` dependencies): `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll`. Classic 1.12.5 skips `.zRetooled.dll` (requires `KSP 1.13.0`), while Retooled 1.13.0 selects it automatically.
 
