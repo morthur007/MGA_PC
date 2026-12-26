@@ -50,8 +50,8 @@ Validated in-game on Stock, OPM (end-to-end to Plock), JNSQ and RSS (including E
 
 ## Installation
 
-### Via CKAN (KSP 1.12.5 Classic)
-Search for **`MGAPC`** in CKAN and install it normally.
+### Via CKAN (KSP 1.12.5 Classic & Retooled 1.13.0)
+Search for **`MGAPC`** in CKAN and install it normally (CKAN covers Retooled 1.13.0 starting with `0.9.2.2-beta`).
 
 ### Manual installation (Classic 1.12.5 & Retooled 1.13.0)
 1. Back up your save and close the game.
