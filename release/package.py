@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 os.chdir(root)
 destination = Path(os.environ.get('MGA_RELEASE_OUT', root.parent))
 destination.mkdir(parents=True, exist_ok=True)
-version = '0.9.2.1-beta'
+version = '0.9.2.2-beta'
 prefix = destination / f'MGA_PC-{version}'
 docs = ['README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/TROUBLESHOOTING.md']
 

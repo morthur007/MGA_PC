@@ -35,7 +35,7 @@ An explicit `KSP_ROOT` takes precedence over `KSP_DIR`. Clear conflicting enviro
 
 ## Package a release
 
-Tag the reviewed release commit `v0.9.2.1-beta`. Both feeds in `release/` point to `morthur007/MGA_PC`. Keep KSP-AVC `VERSION` numeric with integer `MAJOR`, `MINOR`, `PATCH` and `BUILD` (0.9.2.1). Keep `ALLOW_PRE_RELEASE` true. The beta suffix belongs in the tag, informational version and archive names.
+Tag the reviewed release commit `v0.9.2.2-beta`. Both feeds in `release/` point to `morthur007/MGA_PC`. Keep KSP-AVC `VERSION` numeric with integer `MAJOR`, `MINOR`, `PATCH` and `BUILD` (0.9.2.2). Keep `ALLOW_PRE_RELEASE` true. The beta suffix belongs in the tag, informational version and archive names.
 
 Check URLs, commit reviewed changes and run the packager with a clean tree. Set both game paths in the environment. Remove any inherited Managed override so each build resolves its own game assemblies.
 
@@ -46,4 +46,4 @@ python3 release/package.py
 
 The script needs Python 3 and Git. It builds with warnings as errors, checks the extracted release contents and validates the source checkout. By default it writes ZIPs beside the checkout. Set `MGA_RELEASE_OUT` to use a separate output directory. The source archive includes Git history. Review commit identities, deleted files and sample recordings before distribution.
 
-Publish the single multiversioned plugin archive (`MGA_PC-0.9.2.1-beta.zip`) and the source archive (`MGA_PC-0.9.2.1-beta-source.zip`) together. Upload the single plugin archive to SpaceDock for CKAN (`MGAPC`). Keep `release/1.12.5.version` and `release/1.13.0.version` updated alongside `release/MGA_PC.version` so older installs checking those feed URLs do not hit 404.
+Publish the single multiversioned plugin archive (`MGA_PC-0.9.2.2-beta.zip`) and the source archive (`MGA_PC-0.9.2.2-beta-source.zip`) together. Upload the single plugin archive to SpaceDock for CKAN (`MGAPC`). Keep `release/1.12.5.version` and `release/1.13.0.version` updated alongside `release/MGA_PC.version` so older installs checking those feed URLs do not hit 404.

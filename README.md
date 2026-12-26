@@ -2,7 +2,7 @@
 
 **Plan multi-gravity-assist routes and build closed-loop maneuver nodes inside Kerbal Space Program.**
 
-![Beta version](https://img.shields.io/badge/version-0.9.2.1--beta-167f99)
+![Beta version](https://img.shields.io/badge/version-0.9.2.2--beta-167f99)
 ![Classic compatibility](https://img.shields.io/badge/KSP-1.12.5-345069)
 ![Retooled compatibility](https://img.shields.io/badge/Retooled-1.13.0-345069)
 [![License](https://img.shields.io/badge/license-MPL--2.0-497e63)](LICENSE)
@@ -41,7 +41,7 @@ One multiversioned archive covers both **KSP 1.12.5 Classic** and **KSP1 Retoole
 
 | Platform | Download / Install | Notes |
 | --- | --- | --- |
-| KSP 1.12.5 Classic & Retooled 1.13.0 | `MGA_PC-0.9.2.1-beta.zip` | [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) or [SpaceDock](https://spacedock.info/mod/5002/MGA_PC) |
+| KSP 1.12.5 Classic & Retooled 1.13.0 | `MGA_PC-0.9.2.2-beta.zip` | [GitHub Releases](https://github.com/morthur007/MGA_PC/releases) or [SpaceDock](https://spacedock.info/mod/5002/MGA_PC) |
 | KSP 1.12.5 Classic (CKAN) | Identifier: `MGAPC` | Synced from SpaceDock |
 
 `GameData/MGA_PC/Plugins/` ships three native `net472` assemblies (no `netstandard` dependencies): `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll`. Classic 1.12.5 skips `.zRetooled.dll` (requires `KSP 1.13.0`), while Retooled 1.13.0 selects it automatically.
@@ -56,7 +56,7 @@ Search for **`MGAPC`** in CKAN and install it normally.
 ### Manual installation (Classic 1.12.5 & Retooled 1.13.0)
 1. Back up your save and close the game.
 2. On upgrade, move the previous `GameData/MGA_PC` folder out of the game first (keep any dumps/exports you want).
-3. Extract `MGA_PC-0.9.2.1-beta.zip` into the game root so `GameData/MGA_PC/Plugins/` contains all three DLLs: `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll`.
+3. Extract `MGA_PC-0.9.2.2-beta.zip` into the game root so `GameData/MGA_PC/Plugins/` contains all three DLLs: `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll`.
 4. Load your vessel and open MGA_PC from the toolbar. Plans and preferences are stored in the save. After restoring a quicksave (F5/F9), open **Fly**, click **Validate saved nodes** and check the map before burning.
 
 ## Quick start
@@ -114,4 +114,4 @@ See [Building](https://github.com/morthur007/MGA_PC/blob/main/docs/BUILDING.md),
 
 ## License and source
 
-MGA_PC is licensed under the [Mozilla Public License 2.0](LICENSE). Matching source ships alongside releases as `MGA_PC-0.9.2.1-beta-source.zip`. See [third-party notices](THIRD_PARTY_NOTICES.md), [changelog](CHANGELOG.md) and the [contribution guide](https://github.com/morthur007/MGA_PC/blob/main/CONTRIBUTING.md). Report bugs and test reports on [GitHub Issues](https://github.com/morthur007/MGA_PC/issues) or in the [KSP Forum thread](https://forum.kerbalspaceprogram.com/topic/232384-1125-retooled-1130-mga_pc-v090-beta-in-game-multi-gravity-assist-planner-stock-opm/).
+MGA_PC is licensed under the [Mozilla Public License 2.0](LICENSE). Matching source ships alongside releases as `MGA_PC-0.9.2.2-beta-source.zip`. See [third-party notices](THIRD_PARTY_NOTICES.md), [changelog](CHANGELOG.md) and the [contribution guide](https://github.com/morthur007/MGA_PC/blob/main/CONTRIBUTING.md). Report bugs and test reports on [GitHub Issues](https://github.com/morthur007/MGA_PC/issues) or in the [KSP Forum thread](https://forum.kerbalspaceprogram.com/topic/232384-1125-retooled-1130-mga_pc-v090-beta-in-game-multi-gravity-assist-planner-stock-opm/).

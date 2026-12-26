@@ -2,10 +2,18 @@
 
 ## [Unreleased]
 
+## [0.9.2.2-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2.2-beta) - 2026-12-25
+
+- Switched to a single multiversioned plugin archive (`MGA_PC-0.9.2.2-beta.zip`) for both KSP 1.12.5 Classic and KSP1 Retooled 1.13.0 using `KSPAssembly` / `KSPAssemblyVariant` and `KSPAssemblyDependency`.
+- Shipped three `net472` assemblies in `GameData/MGA_PC/Plugins/`: `MGA_PC.Core.dll`, `MGA_PC.KSP.dll` and `MGA_PC.KSP.zRetooled.dll` (Classic 1.12.5 skips `.zRetooled.dll`; Retooled 1.13.0 selects it automatically).
+- Updated `release/package.py` to build both variants with `-p:MgaTarget=Retooled`, verify the binaries differ, and package a unified `release/MGA_PC.version` (`1.12.5`–`1.13.0`). Kept `release/1.12.5.version` and `release/1.13.0.version` updated for existing installs.
+- Refreshed `README.md` with the current screenshots (`*-v0921.png`), CKAN listing (`MGAPC`), updated build/install instructions, and current beta limitations.
+- Updated `docs/BUILDING.md` and `docs/TROUBLESHOOTING.md` to match the single-package release flow and `v0.9.2.2-beta` links.
+
 ## [0.9.2.1-beta](https://github.com/morthur007/MGA_PC/releases/tag/v0.9.2.1-beta) - 2026-12-23
 
 ### Changed
-- **KSP1-inspired UI redesign (`ZTheme`-style):** rebuilt the planning/flight window with dark slate buttons, recessed active tabs/controls, glowing status toggles, lime-green headers/readouts, collapsible `Advanced / Diagnostics` controls, and cleaner route comparison cards (keeping EN/PT-BR localization).
+- **KSP1-inspired UI redesign:** rebuilt the planning/flight window with dark slate buttons, recessed active tabs/controls, glowing status toggles, lime-green headers/readouts, collapsible `Advanced / Diagnostics` controls, and cleaner route comparison cards (keeping EN/PT-BR localization).
 
 ### Fixed
 - **Flyby refit solver & downstream convergence:** replaced the single-shot Lambert refit (which only matched nominal SOI exit position while leaving exit velocity free) with an iterative solver targeting the next encounter directly, preventing large downstream periapsis blowups after ~30 km incoming residuals.
