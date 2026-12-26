@@ -30,7 +30,7 @@ namespace MGA_PC.KSP
         internal int Workers = Math.Max(1,Math.Min(8,Environment.ProcessorCount-1));
         internal SearchPerf Perf = new SearchPerf();
         internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count);
-        void Polish(CancellationToken token)
+        internal void Polish(CancellationToken token)
         {
             if (!PreviewMoon || !Capture || Tree == null || !Vessel.HasValue)
                 return;
@@ -38,20 +38,29 @@ namespace MGA_PC.KSP
             if (!children.Any(LunarPolicy.Massive))
                 return;
             var eligible = children.Count(LunarPolicy.Massive);
-            Parallel.For(0, Math.Min(3,Results.Count), new ParallelOptions
+            Parallel.For(0, Results.Count, new ParallelOptions
             { CancellationToken = token, MaxDegreeOfParallelism = Workers }, index =>
             {
                 token.ThrowIfCancellationRequested();
                 var row=Results[index];
                 var p = row.Plan;
-                if (p == null || p.encounters.Length + 1 > EncounterLimit)
+                if (p == null)
                     return;
+                int required = p.encounters.Length + 1;
+                if (required > EncounterLimit)
+                {
+                    row.BrakeDiagnostic = MgaLoc.Format("Freio lunar ignorado: requer {0} encontros (limite {1}).", required, EncounterLimit);
+                    return;
+                }
                 var choices = new List<BrakePlan>();
                 Interlocked.Add(ref Perf.MoonCandidates,eligible);
                 MoonBrake.Solve(p, To, children, Margin, token, report: choices.Add, autoMargin: AutoMargin);
                 if (choices.Count == 0)
                     row.BrakeDiagnostic = MgaLoc.T("Sem corredor lunar seguro e viável. Use a captura direta.");
                 p.brakeOptions = choices.OrderByDescending(x => p.ArrivalSaving(x)).ToArray();
+                var best = p.brakeOptions.FirstOrDefault();
+                if (best != null && p.ArrivalSaving(best) > 1)
+                    row.Plan = p.Choose(best.Moon);
             });
         }
         internal sealed class Result
@@ -84,7 +93,6 @@ namespace MGA_PC.KSP
         MgaProblem Direct() => new MgaProblem(new[] { From, To }, Budget, altitudeMeters: new[] { Height(From), Height(To) }, capture: Capture, vessel: Vessel, apoapsis: Apo, t0: Start, launchWindow: Width);
         internal void Run(CancellationToken token, int cell = -1)
         {
-            // Only the current run may occupy the three lunar evaluation slots.
             Results.Clear();
             Found = 0;
             Message = null;

@@ -45,7 +45,8 @@ namespace MGA_PC.KSP
         }
         bool open, grid, multi = true, dsm, earth, tcm, clear, tracking;
         int tab, capture = 1, selected, from, to;
-        string start = "120", width = ThemeGeometry.Automatic, budget = "auto", milliseconds = "5000", margin = "10", legs = "3", apo = "95%";
+        const string DefaultSearchMilliseconds = "10000";
+        string start = "120", width = ThemeGeometry.Automatic, budget = "auto", milliseconds = DefaultSearchMilliseconds, margin = "10", legs = "3", apo = "95%";
         string message = "", file = "";
         readonly HashSet<string> via = new HashSet<string>();
         readonly ConcurrentQueue<Action> queue = new ConcurrentQueue<Action>();

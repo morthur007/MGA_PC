@@ -494,7 +494,7 @@ namespace MGA_PC.KSP
         readonly Dictionary<int,Rect> cardRects = new Dictionary<int,Rect>();
         void CompareCards()
         {
-            previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>nas 3 melhores rotas</color></size>"));
+            previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
             bool filtered = Toggle(clean,MgaLoc.T("Só rotas limpas"));
             int order=Toolbar(sort,Orders);
             if (order != sort || filtered != clean)
@@ -547,6 +547,8 @@ namespace MGA_PC.KSP
                 Tint(i==0 && row.Clean ? row.TopLabel : row.StatusLabel, row.Clean ? Green : Amber);
                 if (selected == idx)
                 {
+                    if (job != null && idx < job.Results.Count && job.Results[idx].BrakeDiagnostic != null)
+                        Tint(job.Results[idx].BrakeDiagnostic, Amber);
                     BeginHorizontal();
                     Link(MgaLoc.T("Inspecionar"), () => SelectRoute(idx, true));
                     if (layoutAvailable && !layoutBusy && plan != null)

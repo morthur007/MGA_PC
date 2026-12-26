@@ -572,7 +572,7 @@ namespace MGA_PC.KSP
             margin = m.margin;
             apo = m.apo;
             legs = ThemeGeometry.Legs(m.legs).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            milliseconds = m.ms;
+            milliseconds = string.IsNullOrWhiteSpace(m.ms) ? DefaultSearchMilliseconds : m.ms;
             if (m.via != null)
                 via.UnionWith(m.via);
             cachedResults = m.results;

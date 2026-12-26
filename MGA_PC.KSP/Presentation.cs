@@ -85,7 +85,7 @@ namespace MGA_PC.KSP
             Badge = Clean ? MgaLoc.T("Limpa") : MgaLoc.T("Lua • ") + Risks[0].Body;
             if (p != null)
             {
-                var lunar = p.Brake ?? p.brakeOptions?.FirstOrDefault();
+                var lunar = p.Brake;
                 double gain = lunar == null ? 0 : p.ArrivalSaving(lunar);
                 string goal = p.parkingRadius > 0 ? MgaLoc.T("estacionamento") : p.captureApo > 0 ? MgaLoc.T("elipse") : MgaLoc.T("circular baixa");
                 MoonBadge = lunar == null ? "" : gain > 1 ? MgaLoc.T(" • Freio ") + lunar.Moon + " −" + Human.TotalSpeed(gain) + MgaLoc.T(" m/s até ") + goal : MgaLoc.T(" • Lua sem ganho relevante");

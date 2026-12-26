@@ -526,7 +526,7 @@ namespace MGA_PC.KSP
             diagnostics.Add(file + " " + MgaLoc.Detail(message));
             diagnostics.Add(MgaLoc.Warp(warpInfo));
             if (job != null && selected >= 0 && selected < job.Results.Count && job.Results[selected].BrakeDiagnostic != null)
-                diagnostics.Add(MgaLoc.T("Sem corredor lunar seguro e viável. Use a captura direta."));
+                diagnostics.Add(job.Results[selected].BrakeDiagnostic);
             if (plan != null)
             {
                 diagnostics.Add(FormattableString.Invariant($"Gate C {plan.gateCResidual:G6} m/s • selectedRefit {refit} • {MgaLoc.T("iterações")} {plan.iterations}"));
