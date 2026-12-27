@@ -52,11 +52,13 @@ public partial class Cases
     {
         var job = VoyagerJob(100);
         That(job.SetOrder(new[] { "Kerbin" }, true), Is.Not.Null);
-        That(job.SetOrder(new[] { "Jool", "Jool" }, true), Is.Not.Null);
+        That(job.SetOrder(new[] { "Jool", "Jool" }, true), Is.Null);
+        That(job.SetOrder(new[] { "Jool", "Jool", "Jool" }, true), Is.Not.Null);
         That(job.SetOrder(new[] { "Jool", "Neidon" }, true), Is.Not.Null);
         That(job.SetOrder(new[] { "Missing" }, true), Is.Not.Null);
         That(job.SetOrder(new[] { "Jool", "Eve", "Kerbin", "Urlum" }, true), Is.Not.Null);
         job.Legs = 6;
+        That(job.SetOrder(new[] { "Eve", "Eve", "Jool", "Jool" }, true), Is.Not.Null);
         That(job.SetOrder(new[] { "Jool", "Eve", "Kerbin", "Urlum", "Sarnus" }, true), Is.Not.Null);
         var names = new[] { "Jool", "Kerbin", "Jool" };
         That(job.SetOrder(names, true), Is.Null);

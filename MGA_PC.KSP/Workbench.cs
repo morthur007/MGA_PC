@@ -151,7 +151,10 @@ namespace MGA_PC.KSP
             if (!exactOrder || origin == null || destinations.Length == 0) return;
             orderLabel = origin.bodyName + " → " + (flybyOrder.Count == 0 ? "" : string.Join(" → ", flybyOrder) + " → ") +
                 destinationNames[to % destinations.Length];
-            int count = flybyOrder.Count + 1;
+            int count = plan?.RequiredEncounters ?? (flybyOrder.Count + 1);
+            orderLabel += " • " + (plan != null && plan.resonantPair > 0
+                ? MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,count)
+                : MgaLoc.Format("Encontros necessários: {0}",count));
             int limit = Math.Min(6, (int)GameSettings.CONIC_PATCH_LIMIT);
             if (count > limit) orderWarning = PlanningJob.PatchWarning(count, limit);
             if (job?.Ordered != null && job.Ordered.Searched > 0)
@@ -653,6 +656,12 @@ namespace MGA_PC.KSP
                 return;
             }
             GUILayout.Label(c.Route,theme.Heading);
+            if (plan != null && plan.resonantPair > 0)
+            {
+                Label(MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));
+                int limit = Math.Min(6,(int)GameSettings.CONIC_PATCH_LIMIT);
+                if (plan.RequiredEncounters > limit) Tint(PlanningJob.PatchWarning(plan.RequiredEncounters,limit),Amber);
+            }
             ArrivalControls(true);
             BeginVertical(theme.Card);
             MoonPanel();

@@ -56,6 +56,12 @@ namespace MGA_PC
             return copy;
         }
         public double[] altitudes, seed;
+        // Zero pair denotes legacy/non-resonant plans. Pair indexes the first
+        // flyby in departure.sequence. Epochs store the fitted encounter times.
+        public int resonantPair, returnYears, returnBranch, returnSeed;
+        public double[] returnSolution;
+        public bool IsReturn(int leg) => resonantPair > 0 && leg == resonantPair+1;
+        public int RequiredEncounters => (encounters?.Length ?? 0) + (Brake == null ? 0 : 1);
         public double captureApo, parkingRadius, arrivalMu;
         // Low circular stores its requested radius in the direct encounter.
         // Legacy plans without a stored GM are completed on selected refit.
@@ -168,6 +174,10 @@ namespace MGA_PC
                 Add(i == 0 ? "Ejection" : i == bodies.Length - 1 ? "Capture" : "Flyby", b.Name, tr.Tau[i], tr.Burns[i]);
             }
             plan.nodes = list.ToArray();
+            plan.resonantPair = tr.Pair;
+            plan.returnYears = tr.Years;
+            plan.returnBranch = tr.Branch;
+            plan.returnSolution = tr.Solution;
             plan.gateCResidual = tr.Residual;
             plan.initialResidual = tr.InitialResidual;
             plan.iterations = tr.Iterations;

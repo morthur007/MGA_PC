@@ -12,6 +12,50 @@ namespace MGA_PC
                 throw new ArithmeticException("Alvo de correção inacessível");
             return arc.V0 - current.V;
         }
+        // The second pass can be reached by multiple Lambert arcs. Start from
+        // the smallest correction on the live coast, then slide the entry point
+        // along the SOI tangent at fixed UT until the local periapsis matches.
+        public static Vec3d AimReturn(StateVector current, double mu, double ut, Boundary entry,
+            double bodyMu, double targetPe)
+        {
+            var aim = EjectionPlan.Read(entry.localR);
+            var relative = EjectionPlan.Read(entry.localV);
+            var direction = aim.Cross(relative).Cross(aim).Normalized();
+            var planet = EjectionPlan.Read(entry.primaryR) - aim;
+            var velocity = EjectionPlan.Read(entry.primaryV) - relative;
+            double dt = entry.ut - ut;
+            double Miss(double shift, out Vec3d burn)
+            {
+                var target = planet + aim.Norm * (aim + shift * direction).Normalized();
+                var arcs = LambertIzzo.Solve(current.R, target, mu, dt, current.R.Cross(current.V).Z < 0, 1);
+                double best = double.PositiveInfinity, miss = double.NaN;
+                burn = default;
+                foreach (var arc in arcs.Solutions)
+                {
+                    var dv = arc.V0 - current.V;
+                    if (dv.Norm >= best || KeplerPropagator.Propagate(new StateVector(current.R, arc.V0),
+                        mu, dt, out var state) != SolverStatus.Success || (state.R - target).Norm > 1) continue;
+                    var local = new StateVector(state.R - planet, state.V - velocity);
+                    if (!Search.MoonBrake.SafeInbound(local, bodyMu, 1, out double pe)) continue;
+                    best = dv.Norm;
+                    burn = dv;
+                    miss = pe - targetPe;
+                }
+                if (!MathCompat.IsFinite(miss)) throw new ArithmeticException("Entrada da SOI inacessível no ajuste");
+                return miss;
+            }
+            double offset = 0;
+            for (int step = 0; step < 6; step++)
+            {
+                double error = Miss(offset, out var burn);
+                if (Abs(error) < .1) return burn;
+                double slope = (Miss(offset + 10, out _) - error) / 10;
+                if (!(Abs(slope) > 1e-10)) break;
+                offset -= error / slope;
+            }
+            throw new ArithmeticException("TCM sem convergência no encontro");
+        }
+
         // Post-burn retargeting only. Fix the encounter position and epoch, varying
         // the incoming velocity there until both arcs meet continuously at the SOI.
         public static Vec3d AimEncounter(StateVector current, double primaryMu, double ut,

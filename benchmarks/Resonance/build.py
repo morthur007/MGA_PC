@@ -52,23 +52,17 @@ generate("RouteSearcher",
                     Study.Note(sequence);"""),
          ("var t = SearchPerf.Now;", """Study.Configure(variant, current);
                                 var t = SearchPerf.Now;"""),
-         ("var path = TrajectoryRefiner.Refine", """var path = variant.PairIndex > 0
+         ("var path = resonant ? ResonantReturn.Close(variant,candidate.X,catalog,ct) : TrajectoryRefiner.Refine", """var path = variant.PairIndex > 0
                                         ? Study.Close(variant,candidate.X,catalog,ct)
                                         : TrajectoryRefiner.Refine"""),
          ("if (hit.SecondaryMoonEncounters.Count > 0)", """if (variant.PairIndex > 0 && hit.SecondaryMoonEncounters.Count > 0) continue;
                                         if (hit.SecondaryMoonEncounters.Count > 0)"""))
+# The study also tests ratios with multiple spacecraft revolutions.
 generate("MgaProblem",
-         ("public readonly BodySnapshot[] Bodies;", """public int PairIndex, Years, Turns;
-        public readonly BodySnapshot[] Bodies;"""),
-         ("total += x[i];", "total += i == PairIndex+1 && PairIndex>0 ? Years*Search.Arrival.Period(Bodies[i]) : x[i];"),
-         ("tau += x[i];", "tau += i == PairIndex+1 && PairIndex>0 ? Years*Search.Arrival.Period(Bodies[i]) : x[i];"),
-         ("if (LegAt(i - 1, x, a.R, b.R, start, x[i], out var arc, out var impulse) != SolverStatus.Success)", """LambertArc arc;
-                Impulse impulse=default;
-                if (i == PairIndex+1 && PairIndex>0)
-                {
-                    if (!Study.Cone(this,a,vin,x[i],out arc)) return Score.Bad;
-                }
-                else if (LegAt(i - 1, x, a.R, b.R, start, x[i], out arc, out impulse) != SolverStatus.Success)"""))
+         ("internal int PairIndex { get; private set; }", "internal int PairIndex, Turns;"),
+         ("internal int Years { get; private set; }", "internal int Years;"),
+         ("? returnDuration : x[i]", "? Years*Search.Arrival.Period(Bodies[i]) : x[i]"),
+         ("ResonantReturn.Cone(", "Study.Cone("))
 
 # Reuse the actual pericenter, departure and finite boundary construction.
 refiner = source("TrajectoryRefiner")

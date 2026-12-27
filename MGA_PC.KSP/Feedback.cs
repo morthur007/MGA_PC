@@ -16,9 +16,51 @@ namespace MGA_PC.KSP
             string error=UnsafePatch(o);
             if(error!=null) throw new InvalidOperationException(error);
         }
+        // Ballistic encounters have no maneuver handles. Consume actual SOI
+        // entries once, in leg order, and require an exit before another pass.
+        internal static string CheckReturns(FlightPlan plan, System.Collections.Generic.IEnumerable<Orbit> patches,
+            int firstLeg, out Orbit arrival)
+        {
+            arrival = null;
+            int leg = firstLeg;
+            string Missing() => MgaLoc.Format("Encontro {0} com {1} não confirmado. Confira os trechos antes de queimar.",
+                leg,plan.encounters[leg-1].body);
+            double since = plan.boundaries.Single(b => b.leg == leg && b.side == "exit").ut;
+            double lastEnd = double.NegativeInfinity;
+            foreach (var o in Current(patches))
+            {
+                if (o.referenceBody == null || o.StartUT <= since ||
+                    o.patchStartTransition == Orbit.PatchTransitionType.MANEUVER ||
+                    o.referenceBody.bodyName == plan.departure.parent) continue;
+                var expected = plan.encounters[leg-1];
+                // Reject an early return and never substitute the second encounter
+                // for a missing first one. Allow one SOI transit of timing drift.
+                double transit = plan.departure.epochs[leg] - expected.ut;
+                if (o.referenceBody.bodyName != expected.body || o.StartUT < lastEnd ||
+                    Math.Abs(o.StartUT-expected.ut) > transit) return Missing();
+                if (UnsafePatch(o) != null)
+                    return MgaLoc.Format("Periastro inseguro no encontro {0} com {1}. Não execute a próxima queima. Revise a TCM.",
+                        leg, expected.body);
+                if (leg == plan.encounters.Length)
+                {
+                    arrival = o;
+                    return null;
+                }
+                lastEnd = o.EndUT;
+                leg++;
+            }
+            return Missing();
+        }
+
         FlightNode Correct(FlightNode nominal)
         {
             var brake = source.Brake;
+            Orbit verifiedArrival = null;
+            if (source.resonantPair > 0 && (nominal.kind == "MoonAim" || nominal.kind == "Capture" && brake == null))
+            {
+                var reason = CheckReturns(source, ship.patchedConicSolver.flightPlan, 1, out verifiedArrival);
+                if (reason != null) throw new InvalidOperationException(reason);
+            }
             if (nominal.kind == "Circularize")
             {
                 var first = owned.Last();
@@ -32,11 +74,11 @@ namespace MGA_PC.KSP
                 var actual = ship.patchedConicSolver.flightPlan;
                 if (nominal.kind == "Capture")
                     return LunarFlight.Capture(brake, LunarFlight.Return(brake, actual), nominal, source.CircleRadius);
-                var arrivalPatch = actual.FirstOrDefault(o => o?.referenceBody?.bodyName == brake.Planet && o.StartUT > owned.Last().UT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
+                var arrivalPatch = verifiedArrival ?? actual.FirstOrDefault(o => o?.referenceBody?.bodyName == brake.Planet && o.StartUT > owned.Last().UT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
                 if (arrivalPatch == null)
                     throw new InvalidOperationException(MgaLoc.Format("Sem entrada em {0}",brake.Planet));
                 RequireSafe(arrivalPatch);
-                LunarFlight.Corridor(actual.Where(o => o?.referenceBody?.bodyName != source.departure.parent), brake, owned.Last().UT, brake.AimUT, false);
+                LunarFlight.Corridor(actual.Where(o => o?.referenceBody?.bodyName != source.departure.parent), brake, verifiedArrival?.StartUT ?? owned.Last().UT, brake.AimUT, false);
                 var moon = FlightGlobals.Bodies.Single(b => b.bodyName == brake.Moon);
                 return LunarFlight.Aim(brake, arrivalPatch, KspBodySnapshot.Capture(moon, brake.AimUT), nominal);
             }
@@ -47,7 +89,7 @@ namespace MGA_PC.KSP
             int leg = Array.FindIndex(dep.epochs, t => Math.Abs(t - nominal.ut) < .001);
             if (leg < 1)
                 throw new InvalidOperationException(MgaLoc.T("Época de encontro desconhecida"));
-            var lower = owned.Last().UT;
+            var lower = verifiedArrival == null ? owned.Last().UT : source.boundaries[2*(leg-1)].ut;
             foreach (var o in patches)
             {
                 if (o == null || o.referenceBody == null || o.StartUT <= lower || o.StartUT >= nominal.ut)
@@ -61,7 +103,7 @@ namespace MGA_PC.KSP
                 double effect = speed2 > 0 ? 2 * Math.Sqrt(speed2) / (1 + o.PeR * speed2 / mu) : double.NaN;
                 throw new InvalidOperationException(MgaLoc.Format("SOI secundária {0} UT={1:R} PeR={2:R} efeito assintótico estimado={3:R} m/s antes de {4}",name,o.StartUT,o.PeR,effect,nominal.kind));
             }
-            var patch = patches.FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == nominal.body && o.StartUT > lower && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
+            var patch = verifiedArrival ?? patches.FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == nominal.body && o.StartUT > lower && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
             if (patch == null)
                 throw new InvalidOperationException(MgaLoc.Format("Sem patch real para {0}",nominal.body));
             var body = patch.referenceBody;

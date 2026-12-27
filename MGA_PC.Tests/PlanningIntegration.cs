@@ -25,7 +25,12 @@ public partial class Cases
         var path = TrajectoryRefiner.Refine(p, best.X, catalog: catalog, windowSeconds: 3600);
         That(path.Status, Is.EqualTo(SolverStatus.Success));
         var plan = FlightPlan.Build(pair, path, "test", "Sun");
-        PlanJson.Validate(JsonSerializer.Serialize(plan, PlanWriter.Options), "flightplan.json", false);
+        var json = JsonSerializer.Serialize(plan, PlanWriter.Options);
+        PlanJson.Validate(json, "flightplan.json", false);
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(json).AsObject();
+        foreach (var name in new[] { "resonantPair", "returnYears", "returnBranch", "returnSeed", "returnSolution" })
+            legacy.Remove(name);
+        PlanJson.Validate(legacy.ToJsonString(), "legacy.json", false);
         That(plan.nodes.Select(n => n.kind), Is.EqualTo(new[] { "Ejection", "DSM", "Capture" }));
         Near(plan.nodes.Sum(n => EjectionPlan.Read(n.burn).Norm), path.DeltaV, 1e-7);
         var l = path.Legs[0];

@@ -31,6 +31,8 @@ namespace MGA_PC.KSP
         internal static bool SameRoute(FlightPlan a, FlightPlan b) =>
             a?.departure?.epochs != null && b?.departure?.epochs != null &&
             a.departure.sequence != null && b.departure.sequence != null &&
+            a.resonantPair == b.resonantPair && a.returnYears == b.returnYears &&
+            a.returnBranch == b.returnBranch && a.returnSeed == b.returnSeed &&
             a.captureMode == b.captureMode && a.selectedMoon == b.selectedMoon &&
             a.captureApo == b.captureApo && a.parkingRadius == b.parkingRadius &&
             a.encounters?.LastOrDefault()?.pe == b.encounters?.LastOrDefault()?.pe &&

@@ -91,35 +91,53 @@ namespace MGA_PC.Search
             // Anchor the original first duration at the first encounter, never at the old snapshot.
             double first = d.epochs[1]-frozen;
             double original = plan.seed == null ? sync : first - x[1];
-            for (int i = 1; i < n; ++i) x[i] = d.epochs[i]-d.epochs[i-1];
-            x[0] = sync;
-            for (int i = 1; i < n; ++i)
+            Trajectory tr;
+            if (plan.resonantPair != 0)
             {
-                double slack = 64*MathCompat.MachineEpsilon*Max(Abs(d.epochs[i]),Abs(d.epochs[i-1]));
-                if (x[i] < p.Lower[i]-slack || x[i] > p.Upper[i]+slack)
-                    throw Bad($"Leg[{i}].ToF", x[i], "["+RefitFailure.Value(p.Lower[i])+","+RefitFailure.Value(p.Upper[i])+"]", $"O tempo de voo da perna {i} saiu da janela.");
+                int pair = plan.resonantPair;
+                if (pair < 1 || pair > n-3 || seq[pair].Name != seq[pair+1].Name || mask != 0 ||
+                    plan.seed == null || plan.returnSolution == null || (plan.returnYears != 1 && plan.returnYears != 2))
+                    throw Bad("Resonance", pair, "one internal 1:1 or 2:1 pair");
+                p.SetReturn(pair, plan.returnYears);
+                // The cone coordinate is an angle. The fitted time offsets and
+                // asymptotes belong to the saved solution, not a fresh Lambert arc.
+                x[0] = original;
+                tr = ResonantReturn.Close(p, x, seq, default, plan.returnSolution);
+                if (tr.Status == SolverStatus.Success && tr.Branch != plan.returnBranch)
+                    throw Bad("Resonance.Branch", tr.Branch, plan.returnBranch.ToString());
             }
-            if (!p.Evaluate(x).Valid)
+            else
             {
-                var failure = RefitFailure.Explain(plan,p,x,ship);
-                trace?.Invoke(failure.Message);
-                bool Try(double departure)
+                for (int i = 1; i < n; ++i) x[i] = d.epochs[i]-d.epochs[i-1];
+                x[0] = sync;
+                for (int i = 1; i < n; ++i)
                 {
-                    if (!(departure > 10 && Abs(departure-sync) <= Window && first-departure >= p.Lower[1] && first-departure <= p.Upper[1]))
-                        return false;
-                    x[0] = departure;
-                    x[1] = first-departure;
-                    return p.Evaluate(x).Valid;
+                    double slack = 64*MathCompat.MachineEpsilon*Max(Abs(d.epochs[i]),Abs(d.epochs[i-1]));
+                    if (x[i] < p.Lower[i]-slack || x[i] > p.Upper[i]+slack)
+                        throw Bad($"Leg[{i}].ToF", x[i], "["+RefitFailure.Value(p.Lower[i])+","+RefitFailure.Value(p.Upper[i])+"]", $"O tempo de voo da perna {i} saiu da janela.");
                 }
-                bool valid = Try(original);
-                // DE often lands right on a turning-angle constraint. Re-evaluating
-                // the ephemerides at the new reference can change the last bits.
-                for (double step = .001; !valid && step <= Window; step *= 4)
-                    valid = Try(original-step) || Try(original+step) || Try(sync-step) || Try(sync+step);
-                if (!valid) throw failure;
-                trace?.Invoke(FormattableString.Invariant($"selectedRefit route={RefitFailure.RouteOf(plan)} recovered shiftS={x[0]-sync:R} tof1={x[1]:R}"));
+                if (!p.Evaluate(x).Valid)
+                {
+                    var failure = RefitFailure.Explain(plan,p,x,ship);
+                    trace?.Invoke(failure.Message);
+                    bool Try(double departure)
+                    {
+                        if (!(departure > 10 && Abs(departure-sync) <= Window && first-departure >= p.Lower[1] && first-departure <= p.Upper[1]))
+                            return false;
+                        x[0] = departure;
+                        x[1] = first-departure;
+                        return p.Evaluate(x).Valid;
+                    }
+                    bool valid = Try(original);
+                    // DE often lands right on a turning-angle constraint. Re-evaluating
+                    // the ephemerides at the new reference can change the last bits.
+                    for (double step = .001; !valid && step <= Window; step *= 4)
+                        valid = Try(original-step) || Try(original+step) || Try(sync-step) || Try(sync+step);
+                    if (!valid) throw failure;
+                    trace?.Invoke(FormattableString.Invariant($"selectedRefit route={RefitFailure.RouteOf(plan)} recovered shiftS={x[0]-sync:R} tof1={x[1]:R}"));
+                }
+                tr = TrajectoryRefiner.Refine(p, x, windowSeconds: Window);
             }
-            var tr = TrajectoryRefiner.Refine(p, x, windowSeconds: Window);
             if (tr.Status == SolverStatus.InvalidInput && tr.Hazard == "seed") throw RefitFailure.Explain(plan,p,x,ship);
             if (tr.Status != SolverStatus.Success)
                 throw Bad("GateC."+tr.Hazard, tr.Status, "Success", "O refino não fechou com a órbita atual.");
@@ -128,6 +146,7 @@ namespace MGA_PC.Search
             var result = FlightPlan.Build(seq, tr, d.vessel, d.parent);
             result.altitudes = alt;
             result.seed = x;
+            result.returnSeed = plan.returnSeed;
             result.captureApo = plan.captureApo;
             result.parkingRadius = plan.parkingRadius;
             result.arrivalMu = end.Mu;

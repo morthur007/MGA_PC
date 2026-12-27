@@ -11,6 +11,13 @@ namespace MGA_PC.KSP
         internal static readonly Dictionary<string,string> Pairs=new Dictionary<string,string>(StringComparer.Ordinal)
         {
             {"Sequência exata de flybys","Exact flyby sequence"},
+            {"Retorno balístico {0}:1 • {1} encontros","Ballistic return {0}:1 • {1} encounters"},
+            {"Encontros necessários: {0}","Required encounters: {0}"},
+            {"Retorno balístico automático (1:1 ou 2:1). Sem manobras em trânsito.","Automatic ballistic return (1:1 or 2:1). No deep-space maneuvers."},
+            {"Use apenas um par repetido entre os flybys, sem repetir a partida ou a chegada em seguida.","Use only one repeated flyby pair. Avoid adjacent repeats at departure or arrival."},
+            {"Encontro {0} com {1} não confirmado. Confira os trechos antes de queimar.","Encounter {0} with {1} unconfirmed. Check patches before burning."},
+            {"Periastro inseguro no encontro {0} com {1}. Não execute a próxima queima. Revise a TCM.","Unsafe periapsis at encounter {0} with {1}. Do not execute the next burn. Review the TCM."},
+            {"Correção abaixo do mínimo. Confira o periastro e o limite de queima.","Correction below minimum. Check periapsis and minimum burn."},
             {"Adicionar flyby","Add flyby"},
             {"Remover último","Remove last"},
             {"Limpar sequência","Clear sequence"},

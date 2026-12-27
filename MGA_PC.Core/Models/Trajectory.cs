@@ -19,6 +19,8 @@ namespace MGA_PC
     }
     public sealed class Trajectory
     {
+        internal int Pair, Years, Branch;
+        internal double[] Solution;
         public SolverStatus Status;
         public StateVector Ejection;
         public Departure? SynchronizedDeparture;

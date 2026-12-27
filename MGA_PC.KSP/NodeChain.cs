@@ -420,7 +420,19 @@ namespace MGA_PC.KSP
                 }
             }
             if (!blocked && next > 1 && scheduled[next - 1].kind == "TCM")
+            {
                 LogIncoming("após nó TCM");
+                if (source.resonantPair > 0)
+                {
+                    var warning = CheckReturns(source, ship.patchedConicSolver.flightPlan, 1, out _);
+                    if (warning != null)
+                    {
+                        blocked = true;
+                        chain = false;
+                        Status += " | " + warning;
+                    }
+                }
+            }
             if (!blocked && All && chain && next == scheduled.Length)
             {
                 try { VerifyOwned(); CheckGeneration(); }

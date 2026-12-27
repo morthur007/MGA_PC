@@ -164,7 +164,10 @@ namespace MGA_PC.KSP
                         var coast = At(primary, t);
                         if (coast == null)
                             return null;
-                        return LiveTarget.AimEncounter(KspOrbitAdapter.At(coast, t), coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
+                        var at = KspOrbitAdapter.At(coast, t);
+                        return plan.IsReturn(leg)
+                            ? LiveTarget.AimReturn(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, plan.encounters[leg-1].pe)
+                            : LiveTarget.AimEncounter(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                     }
                     if (CourseCorrection.Select(now, begin, deadline, TcmBudget, Math.Max(minimum, MinBurnable), Evaluate,
                         out var tc, out var correction, out var reason, prior.node?.UT))
@@ -180,6 +183,12 @@ namespace MGA_PC.KSP
                     }
                     else
                         report.Add(reason);
+                    if (plan.resonantPair > 0)
+                    {
+                        solver.UpdateFlightPlan();
+                        string warning = CheckReturns(plan,solver.flightPlan,leg,out _);
+                        if (warning != null) throw new InvalidOperationException(warning);
+                    }
                     // Keep the ordinary interplanetary TCM. The planet's original
                     // unassisted periapsis is no longer the capture burn epoch.
                     var brake = plan.Brake;
@@ -746,7 +755,9 @@ namespace MGA_PC.KSP
                                 var coast = At(primary, t);
                                 if (coast == null) return null;
                                 var stateAt = KspOrbitAdapter.At(coast, t);
-                                var dv = LiveTarget.AimEncounter(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
+                                var dv = plan.IsReturn(leg)
+                                    ? LiveTarget.AimReturn(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, targetPe)
+                                    : LiveTarget.AimEncounter(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                                 // Reject candidates that do not actually produce a safe finite encounter Pe.
                                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, stateAt, dv, t, encounterUT);
                                 if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
@@ -786,7 +797,7 @@ namespace MGA_PC.KSP
                                     }
                                 }
                             }
-                            else if (belowMin)
+                            else if (belowMin && plan.resonantPair == 0)
                             {
                                 // Sub-floor correction (< floorTcm): treat as on-target, no TCM needed,
                                 // and still proceed to verify/rebuild downstream nodes.
@@ -807,8 +818,25 @@ namespace MGA_PC.KSP
                                 }
                                 if (savedTcms.Length > 0)
                                     solver.UpdateFlightPlan();
+                                if (belowMin) result.Warning = MgaLoc.T("Correção abaixo do mínimo. Confira o periastro e o limite de queima.");
                                 report.Add(reason);
                                 Debug.Log("[MGA_PC] reconcile tcm_skipped reason=" + reason + " restoredPrior=" + savedTcms.Length);
+                            }
+                        }
+
+                        if (plan.resonantPair > 0)
+                        {
+                            // Read the solver again after replacing a TCM. A safe first
+                            // periapsis alone does not validate the second passage.
+                            solver.UpdateFlightPlan();
+                            var warning = CheckReturns(plan,solver.flightPlan,leg,out _);
+                            if (warning != null)
+                            {
+                                result.Warning = warning;
+                                result.OnTarget = false;
+                                incomplete = true;
+                                report.Add(warning);
+                                break;
                             }
                         }
 

@@ -28,6 +28,24 @@ namespace MGA_PC
         // Owned by one sequence worker. Exact time keys, never interpolate.
         struct Sample { public double Tau; public StateVector Value; public bool Ready; }
         struct LegMemo { public double Start, Duration; public LambertArc Arc; public bool Ready; }
+        internal int PairIndex { get; private set; }
+        internal int Years { get; private set; }
+        double returnDuration;
+        internal void SetReturn(int pair, int years)
+        {
+            if (pair < 1 || pair+2 >= Bodies.Length || Bodies[pair].Name != Bodies[pair+1].Name ||
+                Lower.Length != Bodies.Length || (years != 1 && years != 2))
+                throw new ArgumentException(nameof(pair));
+            PairIndex = pair;
+            Years = years;
+            returnDuration = years * Search.Arrival.Period(Bodies[pair]);
+            // The return coordinate encodes cone azimuth, never seconds.
+            Lower[pair+1] = .001;
+            Upper[pair+1] = 2 * PI + .001;
+        }
+        internal double LegDuration(double[] x,int i) =>
+            PairIndex != 0 && i == PairIndex+1 ? returnDuration : x[i];
+
         Sample[] samples;
         LegMemo[] arcs;
         internal void PrepareSearch()
@@ -177,7 +195,7 @@ namespace MGA_PC
             {
                 if (!(x[i] > 0))
                     return Score.Bad;
-                total += x[i];
+                total += LegDuration(x,i);
             }
             if (!MathCompat.IsFinite(total))
                 return Score.Bad;
@@ -190,9 +208,15 @@ namespace MGA_PC
             {
                 token.ThrowIfCancellationRequested();
                 double start = tau;
-                tau += x[i];
+                tau += LegDuration(x,i);
                 var b = State(i,tau);
-                if (LegAt(i - 1, x, a.R, b.R, start, x[i], out var arc, out var impulse) != SolverStatus.Success)
+                LambertArc arc;
+                Impulse impulse = default;
+                if (PairIndex != 0 && i == PairIndex+1)
+                {
+                    if (!ResonantReturn.Cone(this,a,vin,x[i],out arc)) return Score.Bad;
+                }
+                else if (LegAt(i - 1, x, a.R, b.R, start, x[i], out arc, out impulse) != SolverStatus.Success)
                     return Score.Bad;
                 dv += impulse.Burn.Norm;
                 var vout = arc.V0 - a.V;

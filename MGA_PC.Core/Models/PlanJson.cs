@@ -82,7 +82,7 @@ namespace MGA_PC
             }
             if (t.IsArray)
             {
-                if ((name == "$.altitudes" || name == "$.seed" || name == "$.secondaryMoonEncounters") && Peek() == 'n' && text.Substring(pos).StartsWith("null", StringComparison.Ordinal))
+                if ((name == "$.altitudes" || name == "$.seed" || name == "$.returnSolution" || name == "$.secondaryMoonEncounters") && Peek() == 'n' && text.Substring(pos).StartsWith("null", StringComparison.Ordinal))
                 {
                     pos += 4;
                     return;
@@ -101,7 +101,7 @@ namespace MGA_PC
                     }
                 field = name;
                 Expect(']');
-                if (t == typeof(double[]) && !name.EndsWith(".epochs") && name != "$.altitudes" && name != "$.seed" && n != 3)
+                if (t == typeof(double[]) && !name.EndsWith(".epochs") && name != "$.altitudes" && name != "$.seed" && name != "$.returnSolution" && n != 3)
                     throw Error("vetor requer 3 números");
                 return;
             }
@@ -123,7 +123,9 @@ namespace MGA_PC
                 }
             foreach (var f in t.GetFields())
                 if (!seen.Contains(f.Name) && !(t == typeof(Search.BrakePlan) && f.Name == "MoonMargin") &&
-                    !(t == typeof(FlightPlan) && (f.Name == "parkingRadius" || f.Name == "arrivalMu")) &&
+                    !(t == typeof(FlightPlan) && (f.Name == "resonantPair" || f.Name == "returnYears" ||
+                        f.Name == "returnBranch" || f.Name == "returnSeed" || f.Name == "returnSolution" ||
+                        f.Name == "parkingRadius" || f.Name == "arrivalMu")) &&
                     !(t == typeof(FlightNode) && f.Name == "closedLoopCorrectionDv") && !(t == typeof(FlightPlan) && (f.Name == "directCapture" || f.Name == "selectedMoon" || f.Name == "captureMode" || f.Name == "brakeOptions" || f.Name == "seed" || f.Name == "altitudes" || f.Name == "secondaryMoonEncounters" || f.Name == "captureApo" || f.Name == "boundaries" || f.Name == "gateCResidual" || f.Name == "initialResidual" || f.Name == "iterations")))
                 {
                     field = name + "." + f.Name;

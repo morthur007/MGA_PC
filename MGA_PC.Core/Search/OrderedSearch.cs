@@ -13,6 +13,7 @@ namespace MGA_PC.Search
         public const int MaxFlybys = 4;
         public readonly BodySnapshot[] Sequence;
         public readonly bool Automatic;
+        public readonly int PairIndex;
         public readonly double Budget, InitialWindow, Limit;
         double searched;
         public double Searched => Volatile.Read(ref searched);
@@ -31,10 +32,17 @@ namespace MGA_PC.Search
             {
                 var a = Sequence[i-1];
                 var b = Sequence[i];
-                if (a == null || b == null || a.Name == b.Name || a.ReferenceUT != b.ReferenceUT ||
+                if (a == null || b == null || a.ReferenceUT != b.ReferenceUT ||
                     a.CentralMu != b.CentralMu || a.CentralRadius != b.CentralRadius)
                     throw new ArgumentException(nameof(sequence));
-                Budget += Arrival.Budget(a, b, 1);
+                if (a.Name == b.Name)
+                {
+                    if (i == 1 || i == Sequence.Length-1 || PairIndex != 0)
+                        throw new ArgumentException(nameof(sequence));
+                    PairIndex = i-1;
+                    Budget += 2 * Arrival.Period(b);
+                }
+                else Budget += Arrival.Budget(a, b, 1);
             }
             InitialWindow = Arrival.Window(Sequence[0], Sequence.Last());
             Limit = Math.Max(InitialWindow, Sequence.Max(Arrival.Period));
@@ -52,7 +60,7 @@ namespace MGA_PC.Search
             {
                 var a = Sequence[i-1];
                 var b = Sequence[i];
-                minimum += MgaProblem.MinTime(a, b, MgaProblem.TransferScale(a,b));
+                minimum += i == PairIndex+1 && PairIndex > 0 ? Arrival.Period(b) : MgaProblem.MinTime(a, b, MgaProblem.TransferScale(a,b));
                 if (minimum > budget) Failure = "budget";
                 else if (b.Soi <= Math.Max(b.Radius + height(b),
                     PeriapsisSafety.ComputeSafePeriapsisRadius(b) + PeriapsisSafety.Reserve))
@@ -69,7 +77,7 @@ namespace MGA_PC.Search
             double elapsed = 0;
             for (int i = 1; i < Sequence.Length; i++)
             {
-                elapsed += x[i];
+                elapsed += problem.LegDuration(x,i);
                 if (elapsed > problem.Budget) return "duration:" + i;
             }
             var incoming = new Vec3d[Sequence.Length];

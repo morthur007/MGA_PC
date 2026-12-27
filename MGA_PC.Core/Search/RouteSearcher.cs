@@ -100,7 +100,13 @@ namespace MGA_PC.Search
                     var alt = new double[legs + 1];
                     for (int i = 0; i <= legs; i++)
                         alt[i] = altitude(sequence[i]);
-                    var problem = new MgaProblem(sequence, budget, altitudeMeters: alt, capture: capture, vessel: vessel, apoapsis: apoapsis, dsmMask: dsmMask, t0: start, launchWindow: span);
+                    bool resonant = ordered != null && ordered.PairIndex > 0;
+                    var problem = new MgaProblem(sequence, budget, altitudeMeters: alt, capture: capture, vessel: vessel, apoapsis: apoapsis, dsmMask: resonant ? 0 : dsmMask, t0: start, launchWindow: span);
+                    if (resonant)
+                    {
+                        int index = attempt.Value - 42;
+                        problem.SetReturn(ordered.PairIndex, 1 + ((index + (index >> 10)) & 1));
+                    }
                     problem.PrepareSearch();
                     problem.Ballistic?.PrepareSearch();
                     bool counted=false;
@@ -118,8 +124,8 @@ namespace MGA_PC.Search
                                 Candidate[] pool;
                                 try
                                 {
-                                    pool = DifferentialEvolution.Top(variant, current, incumbent != null ? generations * 2 : generations,
-                                        topK, ct, out var closest, incumbent);
+                                    pool = DifferentialEvolution.Top(variant, current, resonant ? 64 : incumbent != null ? generations * 2 : generations,
+                                        resonant ? 12 : topK, ct, out var closest, incumbent);
                                     if (ordered != null && pool.Length == 0 && reason == "Gate B")
                                         reason = ordered.Explain(variant, closest.X, ct);
                                 }
@@ -134,7 +140,7 @@ namespace MGA_PC.Search
                                 foreach (var candidate in pool)
                                 {
                                     ct.ThrowIfCancellationRequested();
-                                    var path = TrajectoryRefiner.Refine(variant, candidate.X, catalog: catalog, token: ct, windowSeconds: window);
+                                    var path = resonant ? ResonantReturn.Close(variant,candidate.X,catalog,ct) : TrajectoryRefiner.Refine(variant, candidate.X, catalog: catalog, token: ct, windowSeconds: window);
                                     lock (report)
                                         report.Refined++;
                                     if (path.Status != SolverStatus.Success)
@@ -147,6 +153,11 @@ namespace MGA_PC.Search
                                     if (hierarchy != null)
                                     {
                                         hit.SecondaryMoonEncounters = LunarPolicy.Scan(sequence, path, hierarchy, ct);
+                                        if (resonant && hit.SecondaryMoonEncounters.Count > 0)
+                                        {
+                                            reason = "moon";
+                                            continue;
+                                        }
                                         if (hit.SecondaryMoonEncounters.Count > 0)
                                         {
                                             int index = Math.Max(1, hit.SecondaryMoonEncounters[0].Index);

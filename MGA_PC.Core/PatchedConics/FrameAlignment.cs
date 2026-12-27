@@ -68,6 +68,18 @@ namespace MGA_PC
                 lambertR = Turn(b.lambertR, angle), lambertV = Turn(b.lambertV, angle)
             }).ToArray();
             p.brakeOptions = p.brakeOptions?.Select(b => Turn(b, angle)).ToArray();
+            if (p.resonantPair > 0 && p.returnSolution != null)
+            {
+                // Two asymptotic velocities per leg precede scalar time corrections.
+                var q = (double[])p.returnSolution.Clone();
+                for (int i = 0; i < 6*(bodies-1) && i+2 < q.Length; i += 3)
+                {
+                    var v = Turn(new Vec3d(q[i], q[i+1], q[i+2]), angle);
+                    q[i] = v.X;
+                    q[i+1] = v.Y;
+                }
+                p.returnSolution = q;
+            }
             // DSM genes are (time fraction, inertial velocity offset) after the leg times.
             if (p.seed != null && bodies > 0)
             {

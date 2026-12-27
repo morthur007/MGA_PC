@@ -41,6 +41,7 @@ namespace MGA_PC.KSP
             if (names.Count > OrderedSearch.MaxFlybys || names.Count + 1 > Legs)
                 return MgaLoc.Format("Sequência com {0} flybys. Limite atual: {1}.", names.Count,
                     Math.Min(OrderedSearch.MaxFlybys, Legs - 1));
+            bool repeated = false;
             var sequence = new BodySnapshot[names.Count + 2];
             sequence[0] = From;
             for (int i = 1; i < sequence.Length; i++)
@@ -50,7 +51,11 @@ namespace MGA_PC.KSP
                 if (body == null)
                     return MgaLoc.Format("Corpo indisponível: {0}. Revise a sequência.", name);
                 if (sequence[i-1].Name == name)
-                    return MgaLoc.Format("Perna {0}: {1} aparece duas vezes seguidas. Revise a sequência.", i, name);
+                {
+                    if (i == 1 || i == sequence.Length-1 || repeated)
+                        return MgaLoc.T("Use apenas um par repetido entre os flybys, sem repetir a partida ou a chegada em seguida.");
+                    repeated = true;
+                }
                 sequence[i] = body;
             }
             Ordered = new OrderedSearch(sequence, automatic);
@@ -148,6 +153,7 @@ namespace MGA_PC.KSP
                 p.arrivalMu = To.Mu;
                 if (Parking > 0) p = p.Choose(null);
                 p.seed = hit?.Times;
+                if (p.resonantPair > 0) p.returnSeed = hit.Seed;
                 p.secondaryMoonEncounters = hit?.SecondaryMoonEncounters.ToArray() ?? (Tree == null ? null : LunarPolicy.Scan(b, t, Tree, default).ToArray());
             }
             Results.Add(new Result { ParkingExtra = Parking > 0 ? Arrival.Remaining(To.Mu, To.Radius + Height(To), Parking, Parking) : 0, Bodies = b, Path = t, Plan = p, Preview = hit?.CaptureAssist, Risks = hit?.SecondaryMoonEncounters.ToArray() });

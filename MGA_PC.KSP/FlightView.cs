@@ -229,6 +229,8 @@ namespace MGA_PC.KSP
             {
                 failure = true;
                 notice = nodes.Drifted ? MgaLoc.T("Órbita mudou entre nós. Use warp orbital e reaplique a cadeia.") : MgaLoc.T("Cadeia incompleta. Confira as manobras e o limite de encontros.");
+                if (p.resonantPair > 0 && nodes.Failed)
+                    notice += " " + nodes.Status.Split('|').Last().Trim();
                 GoTab(1);
                 return;
             }
@@ -480,7 +482,9 @@ namespace MGA_PC.KSP
                     return null;
                 last = KspOrbitAdapter.At(patch, ut);
                 chosenUT = ut;
-                var dv = LiveTarget.AimEncounter(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, encounter);
+                var dv = plan.IsReturn(entry.leg)
+                    ? LiveTarget.AimReturn(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, targetPe)
+                    : LiveTarget.AimEncounter(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, encounter);
                 // Reject candidates that do not yield a finite safe encounter Pe (e.g., pe=NaN / reversed orbit).
                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, last, dv, ut, encounter);
                 if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
@@ -503,6 +507,13 @@ namespace MGA_PC.KSP
             quotedBudget = maxTcm;
             if (!ok && belowMin)
             {
+                if (plan.resonantPair > 0)
+                {
+                    quote = live != null && !(live.PeR >= safePe)
+                        ? MgaLoc.Format("Periastro inseguro no encontro {0} com {1}. Não execute a próxima queima. Revise a TCM.",entry.leg,entry.body)
+                        : MgaLoc.T("Correção abaixo do mínimo. Confira o periastro e o limite de queima.");
+                    return;
+                }
                 quote = MgaLoc.T("No alvo — nenhuma correção necessária.") + " " + entry.body + " (Δv < " + floorTcm + " m/s)";
                 Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview below_floor_on_target body={entry.body} floorTcm={floorTcm}"));
                 confirmAdjustment = plan;
@@ -573,6 +584,7 @@ namespace MGA_PC.KSP
             }
             if(!string.IsNullOrEmpty(nodes.Status)) diagnostics.Add(MgaLoc.English ? (nodes.Failed?MgaLoc.Detail(nodes.Status):MgaLoc.T("Detalhes dos nós no KSP.log")) : nodes.Status);
         }
+        bool HasReturn => flybyOrder.Skip(1).Where((s,i) => s == flybyOrder[i]).Any();
         void FlybyEditor()
         {
             if (flybyOrder.Count < ThemeGeometry.Legs(legs) - 1)
@@ -584,7 +596,8 @@ namespace MGA_PC.KSP
                     foreach (var body in family)
                     {
                         string name = body.bodyName;
-                        if (name == last) continue;
+                        if (name == last && (flybyOrder.Count == 0 ||
+                            HasReturn)) continue;
                         Link(name, () => { flybyOrder.Add(name); pickingFlyby = false; ResetSearch(); });
                     }
                 }
@@ -644,7 +657,9 @@ namespace MGA_PC.KSP
                     if (nextGrid != grid)
                         queue.Enqueue(() => grid = nextGrid);
                 }
-                dsm = Toggle(dsm, MgaLoc.T("Uma manobra em trânsito por perna"));
+                if (exactOrder && HasReturn)
+                    Label(MgaLoc.T("Retorno balístico automático (1:1 ou 2:1). Sem manobras em trânsito."));
+                else dsm = Toggle(dsm, MgaLoc.T("Uma manobra em trânsito por perna"));
                 if (!exactOrder) multi = Toggle(multi, MgaLoc.T("Várias sementes de busca"));
                 Link(MgaLoc.T("Tempo e margens automáticos"), () => { width = budget = margin = "auto"; budgetDays = null; invalidBudget = false; });
                 Field(MgaLoc.T("Partida mínima (+s)"), ref start);
