@@ -54,7 +54,7 @@ namespace MGA_PC.KSP
         }
         static GUIContent MidHint;
         static GUIContent AutoHint;
-        string hint="",lastKm,lastMargin,lastLanguage;
+        string altitudeWarning, hint="",lastKm,lastMargin,lastLanguage;
         int lastMode;
         CelestialBody hintTarget;
         string parkingKm = "0";
@@ -82,14 +82,18 @@ namespace MGA_PC.KSP
                     if(body!=hintTarget || lastKm!=parkingKm || lastMode!=capture || lastMargin!=margin || lastLanguage!=MgaLoc.Language)
                     {
                         hintTarget=body;lastKm=parkingKm;lastMode=capture;lastMargin=margin;lastLanguage=MgaLoc.Language;
+                    altitudeWarning = null;
                     try {
                         var target=KspBodySnapshot.Capture(destinations[to%destinations.Length],Planetarium.GetUniversalTime());
                         double m=margin=="auto"?Search.Arrival.Margin(target):1000*Num(margin);
-                        double r=Search.PeriapsisSafety.CircularRadius(target,m,string.IsNullOrWhiteSpace(parkingKm)?0:Num(parkingKm),capture==3,out bool limited);
+                        double km = string.IsNullOrWhiteSpace(parkingKm) ? 0 : Num(parkingKm);
+                        double r=Search.PeriapsisSafety.CircularRadius(target,m,km,capture==3,out bool limited);
+                        altitudeWarning = CaptureWarning(target,m,km,capture==3,r);
                         hint=(limited?MgaLoc.T("Ajustado • "):"")+(capture==3?MgaLoc.T("Nó direto até elipse • Ap "):MgaLoc.T("Nó direto circular • Pe "))+Alt(r,target.Radius)+(capture==3?MgaLoc.T(" • Nó de circularização no Ap"):"");
                     } catch(Exception) { hint=MgaLoc.T("Confira a altitude e a margem."); }
                     }
                     GUILayout.Label(hint,theme.Caption);
+                    if (altitudeWarning != null) Tint(altitudeWarning, Amber);
                 }
             }
             if (!inspect)

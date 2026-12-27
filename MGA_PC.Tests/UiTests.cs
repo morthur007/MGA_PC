@@ -9,6 +9,25 @@ using NUnit.Framework;
 namespace MGA_PC;
 public partial class Cases
 {
+    [TestCase("pt-BR"), TestCase("en")]
+    public void CaptureAltitudeWarnings(string language)
+    {
+        using var locale = new LocaleScope(language);
+        var body = StockCatalog().Single(b => b.Name == "Moho");
+        string Warning(double km, bool high = false)
+        {
+            double r = PeriapsisSafety.CircularRadius(body, 10000, km, high, out _);
+            return Human.CaptureWarning(body, 10000, km, high, r);
+        }
+        That(Warning(0), Is.Null);
+        That(Warning(0, true), Is.Null);
+        That(Warning(20), Is.Null);
+        That(Warning(100), Does.Contain("100 km").And.Contain(language == "en" ? "automatic" : "automática"));
+        foreach (bool high in new[] { false, true })
+            That(Warning(15000, high), Does.Contain("Moho").And.Contain("SOI")
+                .And.Contain(language == "en" ? "7,987.16 km" : "7.987,16 km"));
+    }
+
     static FlightPlan Recorded(string id) => JsonSerializer.Deserialize<JsonElement>(
         File.ReadAllText(Path.Combine(DumpPath(id), "02-plan.json"))).GetProperty("plan").Deserialize<FlightPlan>(PlanWriter.Options);
     [Test]

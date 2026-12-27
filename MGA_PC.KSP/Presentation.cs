@@ -14,6 +14,18 @@ namespace MGA_PC.KSP
         public static string TotalSpeed(double x) => Number(x,"#,0.0");
         public static string Speed(double x) => x > 0 && x < .01 ? (MgaLoc.English?"< 0.01":"< 0,01") : Number(x, x < 1 ? "0.##" : "#,0.#");
         public static string Alt(double pe, double radius) => Number((pe - radius) / 1000, "#,0.##") + " km";
+        public static string CaptureWarning(BodySnapshot body, double margin, double km, bool high, double radius)
+        {
+            if (km <= 0) return null;
+            double altitude = radius - body.Radius;
+            if (km * 1000 > altitude + .001)
+                return MgaLoc.Format("{0}: limite da SOI. Altitude efetiva: {1}.", body.Name, Alt(radius, body.Radius));
+            double automatic = PeriapsisSafety.CircularRadius(body, margin, 0, high, out _);
+            if (altitude >= 3 * (automatic - body.Radius))
+                return MgaLoc.Format("{0}: altitude efetiva {1}, muito acima da automática ({2}).",
+                    body.Name, Alt(radius, body.Radius), Alt(automatic, body.Radius));
+            return null;
+        }
         public static string Error(double x)
         {
             double a = Math.Abs(x);
