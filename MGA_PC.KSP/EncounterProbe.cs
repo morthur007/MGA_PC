@@ -81,6 +81,7 @@ namespace MGA_PC.KSP
             var solver=ship.patchedConicSolver;
             if (solver.maneuverNodes.Any(other=>other!=null && Math.Abs(other.UT-p.ut)<1)) return;
             TraceProbe("before-add",p);
+            ManeuverNodeAdapter.RequireRails(ship);
             var n=solver.AddManeuverNode(p.ut);
             p.node=n;
             probes.Add(p);
@@ -103,7 +104,7 @@ namespace MGA_PC.KSP
         {
             var p=pending ?? testingRemoval;
             if (pending!=null) RemoveProbe(pending);
-            if (testingRemoval!=null && !probes.Contains(testingRemoval) &&
+            if (ship.packed && testingRemoval!=null && !probes.Contains(testingRemoval) &&
                 testingRemoval.ut>Planetarium.GetUniversalTime()+10 && beforeRemoval.Any(mark=>Visible(mark)==null))
                 Place(testingRemoval);
             pending=testingRemoval=null;
@@ -254,6 +255,11 @@ namespace MGA_PC.KSP
                     monitorAt=0;
                     if (!duringFlight && chain && !blocked) RefreshPrefix();
                 }
+                if (!ship.packed && Probing)
+                {
+                    ProbeFailure(MgaLoc.T("Aguarde o warp orbital antes de inserir nós."));
+                    return true;
+                }
                 if (Probing) { ProbeStep(now); return true; }
                 if (blocked || ManualEjection.Waiting) return false;
                 if ((chain || singleStep) && frames==4)
@@ -267,7 +273,7 @@ namespace MGA_PC.KSP
                         return true;
                     }
                 }
-                if (monitor && !RebindPending && frames>=5 && Clock>=monitorAt)
+                if (monitor && ship.packed && !RebindPending && frames>=5 && Clock>=monitorAt)
                 {
                     monitorAt=Clock+1;
                     duringFlight=true;

@@ -16,10 +16,29 @@ namespace MGA_PC.KSP
             string error=UnsafePatch(o);
             if(error!=null) throw new InvalidOperationException(error);
         }
-        // Ballistic encounters have no maneuver handles. Consume actual SOI
-        // entries once, in leg order, and require an exit before another pass.
+        internal string EncounterWarning { get; private set; }
+
+        void CheckAccuracy(FlightPlan plan,int leg,Orbit patch)
+        {
+            var expected=plan.encounters[leg-1];
+            // Inclined arrivals intentionally target a different final SOI point.
+            if (plan.plane.Applies(leg,plan) && plan.plane.aim!=0) return;
+            var actual=KspOrbitAdapter.At(patch,patch.StartUT);
+            double dt=patch.StartUT-expected.ut;
+            double dr=(actual.R-EjectionPlan.Read(expected.position)).Norm;
+            double dv=(actual.V-EjectionPlan.Read(expected.velocity)).Norm;
+            double dp=patch.PeR-expected.pe;
+            if (Math.Abs(dt)<=.001 && dr<=1 && dv<=1e-5 && Math.Abs(dp)<=1) return;
+            string warning=MgaLoc.Format("Encontro {0} com {1} fora do alvo. Δt {2:G4} s, Δr {3:G4} m, Δv {4:G4} m/s, ΔPe {5:G4} m. Revise a TCM.",
+                leg,expected.body,dt,dr,dv,dp);
+            Debug.LogWarning("[MGA_PC] "+warning);
+            EncounterWarning=warning;
+        }
+
+        // Check the prefix through the flyby about to be inserted. Its outgoing
+        // orbit (and the next SOI) can only be checked after the solver rebuild.
         internal static string CheckReturns(FlightPlan plan, System.Collections.Generic.IEnumerable<Orbit> patches,
-            int firstLeg, out Orbit arrival)
+            int firstLeg, out Orbit arrival, int throughLeg=int.MaxValue)
         {
             arrival = null;
             int leg = firstLeg;
@@ -41,7 +60,7 @@ namespace MGA_PC.KSP
                 if (UnsafePatch(o) != null)
                     return MgaLoc.Format("Periastro inseguro no encontro {0} com {1}. Não execute a próxima queima. Revise a TCM.",
                         leg, expected.body);
-                if (leg == plan.encounters.Length)
+                if (leg == plan.encounters.Length || leg == throughLeg)
                 {
                     arrival = o;
                     return null;
@@ -56,6 +75,13 @@ namespace MGA_PC.KSP
         {
             var brake = source.Brake;
             Orbit verifiedArrival = null;
+            if (source.resonantPair > 0 && nominal.kind=="Flyby")
+            {
+                int through=Array.FindIndex(source.departure.epochs,t=>Math.Abs(t-nominal.ut)<.001);
+                if (through<1) throw new InvalidOperationException(MgaLoc.T("Época de encontro desconhecida"));
+                var reason=CheckReturns(source,ship.patchedConicSolver.flightPlan,1,out verifiedArrival,through);
+                if (reason!=null) throw new InvalidOperationException(reason);
+            }
             if (source.resonantPair > 0 && (nominal.kind == "MoonAim" || nominal.kind == "Capture" && brake == null))
             {
                 var reason = CheckReturns(source, ship.patchedConicSolver.flightPlan, 1, out verifiedArrival);
@@ -116,6 +142,7 @@ namespace MGA_PC.KSP
                 throw new InvalidOperationException(MgaLoc.Format("Sem patch real para {0}",nominal.body));
             var body = patch.referenceBody;
             RequireSafe(patch);
+            CheckAccuracy(source,leg,patch);
             var planned = EjectionPlan.Read(nominal.burn);
             double ut = nominal.ut;
             Vec3d dv;
@@ -138,7 +165,7 @@ namespace MGA_PC.KSP
                 var state = KspOrbitAdapter.At(patch, ut);
                 dv = source.nodes.Any(n => n.kind == "DSM" && n.ut > ut && n.ut < arrival.ut) ?
                 LiveTarget.EncounterBurn(state, body.gravParameter, null, outbound, nominal) :
-                CourseCorrection.Assist(state, ut, planned, KspBodySnapshot.Capture(body, ut), null, 0, 0, outbound.ut, arrival, dest.gravParameter, dep.epochs[leg + 1]);
+                CourseCorrection.Assist(state, ut, planned, KspBodySnapshot.Capture(body, ut), null, 0, 0, outbound.ut, arrival, dest.gravParameter, dep.epochs[leg + 1],source);
             }
             double delta = (dv - planned).Norm;
             if (!(delta <= 10))

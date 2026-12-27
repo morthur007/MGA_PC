@@ -178,8 +178,12 @@ namespace MGA_PC.KSP
                     Fail(new InvalidOperationException(MgaLoc.T("Warp instável. Entre em trilhos e tente novamente.")));
                     return;
                 }
-                if (ready == ApplySession.Readiness.Unpacked)
-                    Debug.LogWarning("[MGA_PC] " + (warpInfo = warp.Message + " (continuing unpacked for resync)"));
+                if (ready == ApplySession.Readiness.Unpacked || !Ship.packed)
+                {
+                    Finish(false);
+                    Fail(new InvalidOperationException(MgaLoc.T("Aguarde o warp orbital antes de inserir nós.")));
+                    return;
+                }
                 try
                 {
                     apply.Execute();

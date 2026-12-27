@@ -396,6 +396,7 @@ namespace MGA_PC.KSP
                     Tint(MgaLoc.T("Sondando encontros…"),Amber);
                     Link(MgaLoc.T("Cancelar sondagem"),nodes.CancelProbe);
                 }
+                if (nodes.Active(plan) && nodes.EncounterWarning!=null) Tint(nodes.EncounterWarning,Amber);
                 if (nodes.HasProbes) Tint(MgaLoc.T("Sonda de trajetória de 0 m/s — não executar."),Amber);
                 if (!string.IsNullOrEmpty(nodes.Incomplete)) Tint(nodes.Incomplete,Red);
                 bool enabledBefore = GUI.enabled;

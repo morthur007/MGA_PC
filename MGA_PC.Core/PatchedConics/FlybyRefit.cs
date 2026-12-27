@@ -23,8 +23,28 @@ namespace MGA_PC
         const double Exact = 1e-8, Acceptable = 1e-5, Step = 1e-4;
 
         public static FlybyFit Solve(StateVector incoming, double ut, Vec3d nominal, BodySnapshot parent,
-            BodySnapshot child, double ingress, double egress, double escape, Boundary next, double nextMu, double periUT)
+            BodySnapshot child, double ingress, double egress, double escape, Boundary next, double nextMu, double periUT,
+            FlightPlan plan = null)
         {
+            int? branch = null;
+            bool clockwise = false;
+            if (plan != null && plan.IsReturn(next.leg))
+            {
+                double span = plan.returnYears * Search.Arrival.Period(parent);
+                double elapsed = periUT - plan.departure.epochs[next.leg - 1];
+                // A 2:1 return is not necessarily a two-revolution Lambert arc.
+                // Check the stored ratio independently from the finite-SOI branch.
+                if (parent.Name != next.body || (plan.returnYears != 1 && plan.returnYears != 2) ||
+                    !(Abs(elapsed - span) <= span / 2) || plan.returnBranch < 0)
+                    throw new ArithmeticException("Invalid resonant flyby ratio or branch");
+                int offset=6*plan.encounters.Length;
+                if (plan.returnSolution==null || plan.returnSolution.Length<=offset ||
+                    !(Abs(elapsed-span-plan.returnSolution[offset]*100)<=.001))
+                    throw new ArithmeticException("Inconsistent resonant return epoch");
+                var savedExit=plan.boundaries[2*(next.leg-1)];
+                clockwise=EjectionPlan.Read(savedExit.primaryR).Cross(EjectionPlan.Read(savedExit.primaryV)).Z<0;
+                branch = plan.returnBranch;
+            }
             bool Residual(Vec3d dv, out Vec3d f)
             {
                 f = default;
@@ -32,7 +52,15 @@ namespace MGA_PC
                 {
                     var solar = CourseCorrection.Escape(new StateVector(incoming.R, incoming.V + dv), ut, parent, child,
                         ingress, egress, escape, out double t);
-                    f = LiveTarget.AimEncounter(solar, parent.CentralMu, t, next, nextMu, periUT);
+                    if (branch.HasValue)
+                    {
+                        // Match the same finite SOI endpoint and solution ordering as Close.
+                        var arcs = LambertIzzo.Solve(solar.R, EjectionPlan.Read(next.primaryR),
+                            parent.CentralMu, next.ut-t, clockwise, 1);
+                        if (branch.Value >= arcs.Solutions.Count) return false;
+                        f = arcs.Solutions[branch.Value].V0 - solar.V;
+                    }
+                    else f = LiveTarget.AimEncounter(solar, parent.CentralMu, t, next, nextMu, periUT);
                     return MathCompat.IsFinite(f.Norm);
                 }
                 catch (ArithmeticException) { return false; }

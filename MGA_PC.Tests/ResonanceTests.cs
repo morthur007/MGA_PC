@@ -60,7 +60,8 @@ public partial class Cases
         var p = result.Plan;
         Console.WriteLine($"total={p.nodes.Sum(n=>EjectionPlan.Read(n.burn).Norm):F3} moon={p.selectedMoon} start={p.departure.ut:R} flight={p.departure.epochs.Last()-p.departure.ut:R} seed={string.Join(",",p.seed)}");
         That(result.Risks, Is.Empty);
-        That(p.nodes.Any(n=>n.kind=="Flyby" || n.kind=="DSM"),Is.False);
+        That(p.nodes.Where(n=>n.kind=="Flyby").Select(n=>n.body),Is.EqualTo(flybys));
+        That(p.nodes.Any(n=>n.kind=="DSM"),Is.False);
         That(result.Path.Legs.Max(l=>l.PositionResidual),Is.LessThanOrEqualTo(1));
 
         int k = job.Ordered.PairIndex;

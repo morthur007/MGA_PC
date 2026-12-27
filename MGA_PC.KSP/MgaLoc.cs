@@ -10,6 +10,9 @@ namespace MGA_PC.KSP
         internal static void Select(string code) => English=code!="pt-BR";
         internal static readonly Dictionary<string,string> Pairs=new Dictionary<string,string>(StringComparer.Ordinal)
         {
+            {"Aguarde o warp orbital antes de inserir nós.","Wait for on-rails warp before inserting nodes."},
+            {"Encontro {0} com {1} fora do alvo. Δt {2:G4} s, Δr {3:G4} m, Δv {4:G4} m/s, ΔPe {5:G4} m. Revise a TCM.","Encounter {0} with {1} off target. Δt {2:G4} s, Δr {3:G4} m, Δv {4:G4} m/s, ΔPe {5:G4} m. Review the TCM."},
+            {"Passagem balística. Confira o próximo encontro no mapa.","Ballistic flyby. Check the next encounter on the map."},
             {"Livre","Free"},
             {"Equatorial","Equatorial"},
             {"Polar","Polar"},

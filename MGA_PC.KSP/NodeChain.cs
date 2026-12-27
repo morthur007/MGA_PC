@@ -111,6 +111,7 @@ namespace MGA_PC.KSP
         }
         public void Stop()
         {
+            EncounterWarning=null;
             ClearProbes();
             source = null;
             ship = null;
@@ -146,8 +147,7 @@ namespace MGA_PC.KSP
             var v = FlightGlobals.ActiveVessel;
             if (v == null)
                 throw new InvalidOperationException("Sem nave ativa");
-            if (all && !v.packed)
-                Debug.LogWarning("[MGA_PC] Nave off-rails. Para múltiplos encontros, prefira warp on-rails se seguro.");
+            ManeuverNodeAdapter.RequireRails(v);
             if (plan == source && ship == v && count > 0 && v.patchedConicSolver.maneuverNodes.Count(n=>!IsProbe(n)) == count)
             {
                 if (blocked || frames < 5)
@@ -164,7 +164,8 @@ namespace MGA_PC.KSP
             double last = 0;
             foreach (var n in plan.nodes)
             {
-                if (!(n.ut > last && EjectionPlan.Read(n.burn).Norm > 0))
+                double magnitude=EjectionPlan.Read(n.burn).Norm;
+                if (!(n.ut > last && MathCompat.IsFinite(magnitude) && (magnitude > 0 || n.kind=="Flyby")))
                     throw new InvalidDataException("nodes.ut/burn inválido");
                 last = n.ut;
             }
@@ -437,7 +438,7 @@ namespace MGA_PC.KSP
                 LogIncoming("após nó TCM");
                 if (source.resonantPair > 0)
                 {
-                    var warning = CheckReturns(source, ship.patchedConicSolver.flightPlan, 1, out _);
+                    var warning = CheckReturns(source, ship.patchedConicSolver.flightPlan, 1, out _,1);
                     if (warning != null)
                     {
                         blocked = true;
@@ -479,6 +480,7 @@ namespace MGA_PC.KSP
                 var issue=UnsafePatch(o);
                 if(issue!=null) { blocked=true; Status+=" | "+issue; Debug.LogWarning("[MGA_PC] "+issue); return; }
                 var s = KspOrbitAdapter.At(o, o.StartUT);
+                CheckAccuracy(source,j+1,o);
                 var detail = $"{expected.body} expectedUT={expected.ut:R} actualUT={o.StartUT:R} dtS={o.StartUT - expected.ut:F4} drM={(s.R - EjectionPlan.Read(expected.position)).Norm:F2} dvMps={(s.V - EjectionPlan.Read(expected.velocity)).Norm:F5} expectedPe={expected.pe:F1} actualPe={o.PeR:F1}";
                 Status += "\n" + detail;
                 Debug.Log("[MGA_PC] encounter " + detail);

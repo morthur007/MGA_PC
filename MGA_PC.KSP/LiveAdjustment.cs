@@ -110,7 +110,7 @@ namespace MGA_PC.KSP
                 double delta = (burn - nominal).Norm;
                 string expired = ReviewPolicy.Excess(plan, now, kind, delta);
                 if (expired != null) throw new InvalidOperationException(expired);
-                if (!(delta <= (kind == "TCM" ? TcmBudget : 10) && burn.Norm > 0))
+                if (!(delta <= (kind == "TCM" ? TcmBudget : 10) && (burn.Norm > 0 || kind == "Flyby" && burn.Norm == 0)))
                     throw new InvalidOperationException($"{kind}: ajuste fora da faixa (Δ={delta:F4} m/s)");
                 int idx = entries.FindIndex(e => e.step.kind == kind && Math.Abs(e.node.UT - ut) < .001);
                 var before = Prefix(ut);
@@ -187,7 +187,7 @@ namespace MGA_PC.KSP
                     if (plan.resonantPair > 0)
                     {
                         solver.UpdateFlightPlan();
-                        string warning = CheckReturns(plan,solver.flightPlan,leg,out _);
+                        string warning = CheckReturns(plan,solver.flightPlan,leg,out _,leg);
                         if (warning != null) throw new InvalidOperationException(warning);
                     }
                     // Keep the ordinary interplanetary TCM. The planet's original
@@ -272,11 +272,18 @@ namespace MGA_PC.KSP
                             var nextBody = FlightGlobals.Bodies.Single(b => b.bodyName == destination.body);
                             impulse = CourseCorrection.Assist(state, encounterUT, EjectionPlan.Read(nominal.burn),
                                 KspBodySnapshot.Capture(body, encounterUT), KspBodySnapshot.Capture(moonPatch.referenceBody, encounterUT),
-                                moonPatch.StartUT, moonPatch.EndUT, outbound.ut, destination, nextBody.gravParameter, plan.departure.epochs[leg + 1]);
+                                moonPatch.StartUT, moonPatch.EndUT, outbound.ut, destination, nextBody.gravParameter, plan.departure.epochs[leg + 1],plan);
                             report.Add("SOI secundária " + moonPatch.referenceBody.bodyName);
                         }
                     }
                     Set(nominal.kind, encounterUT, approach, impulse, EjectionPlan.Read(nominal.burn));
+                    if (plan.resonantPair > 0 && fit.HasValue)
+                    {
+                        solver.UpdateFlightPlan();
+                        var warning = CheckReturns(plan, solver.flightPlan, leg + 1, out var seen, leg + 1);
+                        if (warning != null) throw new InvalidOperationException(warning);
+                        CheckAccuracy(plan, leg + 1, seen);
+                    }
                     if (nextOnly)
                         break;
                 }
@@ -425,7 +432,7 @@ namespace MGA_PC.KSP
             var target = FlightGlobals.Bodies.First(b => b.bodyName == next.body);
             return FlybyRefit.Solve(KspOrbitAdapter.At(approach, burnUT), burnUT, EjectionPlan.Read(nominal.burn),
                 KspBodySnapshot.Capture(body, burnUT), moon == null ? null : KspBodySnapshot.Capture(moon.referenceBody, burnUT),
-                moon?.StartUT ?? 0, moon?.EndUT ?? 0, outbound.ut, next, target.gravParameter, plan.departure.epochs[leg + 1]);
+                moon?.StartUT ?? 0, moon?.EndUT ?? 0, outbound.ut, next, target.gravParameter, plan.departure.epochs[leg + 1],plan);
         }
 
         static void LogFit(int leg, string body, double burnUT, FlybyFit fit) =>
@@ -599,7 +606,7 @@ namespace MGA_PC.KSP
                 changedNode = false;
                 double delta = (burn - nominal).Norm;
                 double netMagDelta = burn.Norm - nominal.Norm;
-                if (!(burn.Norm > 0 && MathCompat.IsFinite(burn.Norm)))
+                if (!((burn.Norm > 0 || kind=="Flyby") && MathCompat.IsFinite(burn.Norm)))
                     throw new InvalidOperationException($"{kind}: burn inválido");
                 // Capture/Circularize are terminal: nothing downstream depends on them, and leaving
                 // them stale is worse than a larger correction.
@@ -824,6 +831,7 @@ namespace MGA_PC.KSP
                                 {
                                     var patch = At(primary, old.ut);
                                     if (patch == null) continue;
+                                    ManeuverNodeAdapter.RequireRails(ship);
                                     var restoredNode = solver.AddManeuverNode(old.ut);
                                     restoredNode.OnGizmoUpdated(old.dv, old.ut);
                                     entries.Add((restoredNode, old.step));
@@ -838,10 +846,9 @@ namespace MGA_PC.KSP
 
                         if (plan.resonantPair > 0)
                         {
-                            // Read the solver again after replacing a TCM. A safe first
-                            // periapsis alone does not validate the second passage.
+                            // The following passage depends on the flyby node yet to be refitted.
                             solver.UpdateFlightPlan();
-                            var warning = CheckReturns(plan,solver.flightPlan,leg,out _);
+                            var warning = CheckReturns(plan,solver.flightPlan,leg,out _,leg);
                             if (warning != null)
                             {
                                 result.Warning = warning;
@@ -1012,6 +1019,12 @@ namespace MGA_PC.KSP
                             var seen = Current(solver.flightPlan).FirstOrDefault(o => o.referenceBody != null && o.referenceBody.bodyName == nextEntry.body &&
                                 o.StartUT > burnUT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
                             var expected = plan.encounters[leg];
+                            if (plan.resonantPair > 0)
+                            {
+                                var warning = CheckReturns(plan, solver.flightPlan, leg + 1, out seen, leg + 1);
+                                if (warning != null) throw new InvalidOperationException(warning);
+                            }
+                            if (seen!=null) CheckAccuracy(plan,leg+1,seen);
                             Debug.Log(seen == null
                                 ? FormattableString.Invariant($"[MGA_PC] reconcile flyby_after leg={leg} next={nextEntry.body} visible=False")
                                 : FormattableString.Invariant($"[MGA_PC] reconcile flyby_after leg={leg} next={nextEntry.body} visible=True nextDtS={seen.StartUT - nextEntry.ut:F3} nextDrM={(KspOrbitAdapter.At(seen, seen.StartUT).R - EjectionPlan.Read(expected.position)).Norm:F1} nextDPeM={seen.PeR - expected.pe:F1}"));

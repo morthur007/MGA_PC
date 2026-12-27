@@ -239,9 +239,9 @@ namespace MGA_PC
         }
 
         public static Vec3d Assist(StateVector incoming, double ut, Vec3d nominal, BodySnapshot parent,
-            BodySnapshot child, double ingress, double egress, double escape, Boundary target, double mu, double periUT)
+            BodySnapshot child, double ingress, double egress, double escape, Boundary target, double mu, double periUT, FlightPlan plan = null)
         {
-            var fit = FlybyRefit.Solve(incoming, ut, nominal, parent, child, ingress, egress, escape, target, mu, periUT);
+            var fit = FlybyRefit.Solve(incoming, ut, nominal, parent, child, ingress, egress, escape, target, mu, periUT, plan);
             if (!fit.Converged)
                 throw new ArithmeticException("Sem fechamento com encontro secundário");
             return fit.Burn;

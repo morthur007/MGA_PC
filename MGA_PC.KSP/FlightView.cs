@@ -139,7 +139,7 @@ namespace MGA_PC.KSP
                         pe = plan.Brake.Pe;
                     if (n.kind == "Circularize") pe = plan.CircleRadius;
                     string name = NodeName(n.kind,n.body,plan.selectedMoon,leg);
-                    lines.Add(name + "    " + TotalSpeed(EjectionPlan.Read(actual.burn).Norm) + " m/s" + (applied ? MgaLoc.T("    ✓ aplicado") : "") +
+                    lines.Add(name + "    " + (n.kind=="Flyby" ? Speed(EjectionPlan.Read(actual.burn).Norm) : TotalSpeed(EjectionPlan.Read(actual.burn).Norm)) + " m/s" + (applied ? MgaLoc.T("    ✓ aplicado") : "") +
                         "\n" + calendar.Date(actual.ut) + (double.IsNaN(pe) ? "" : "    Pe alt. " + Alt(pe, Radius(n.body))));
                     if (n.kind == "MoonAim" && plan.Brake != null)
                     {
@@ -168,8 +168,13 @@ namespace MGA_PC.KSP
             int elapsed = steps?.Count(n => n.ut <= now) ?? 0;
             chainText = known ? MgaLoc.T("Etapa ") + (1 + steps.Count(n => n.ut < first.UT)) + "/" + steps.Length + "   •   " + elapsed + MgaLoc.T(" passadas   •   ") + (active.Length - 1) + MgaLoc.T(" seguintes   •   rastreado") : MgaLoc.T("Nó externo ou editado • confira no mapa");
             double speed = first.DeltaV.magnitude;
-            activeTitle = (known ? NodeName(next.kind,next.body,plan?.selectedMoon) : MgaLoc.T("Manobra")) + "    " + TotalSpeed(speed) + " m/s";
+            activeTitle = (known ? NodeName(next.kind,next.body,plan?.selectedMoon) : MgaLoc.T("Manobra")) + "    " + (known && next.kind=="Flyby" ? Speed(speed) : TotalSpeed(speed)) + " m/s";
             countdown = "T− " + calendar.Duration(first.UT - now);
+            if (known && next.kind=="Flyby" && speed==0)
+            {
+                burnHint=MgaLoc.T("Passagem balística. Confira o próximo encontro no mapa.");
+                return;
+            }
             double duration = NodeChain.Duration(layoutShip, speed);
             if (!MathCompat.IsFinite(duration) || duration <= 0)
             {

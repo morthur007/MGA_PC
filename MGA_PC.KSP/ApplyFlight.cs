@@ -31,6 +31,7 @@ namespace MGA_PC.KSP
 
             public StageReport Freeze(FlightPlan plan, out double now)
             {
+                ManeuverNodeAdapter.RequireRails(vessel);
                 now = epoch = Planetarium.GetUniversalTime();
                 owner.nodes.AlignFrame(plan);
                 frozen = KspOrbitAdapter.At(vessel.orbit, now);

@@ -153,7 +153,8 @@ namespace MGA_PC
             double epoch = bodies[0].ReferenceUT;
             void Add(string kind, string body, double time, Vec3d delta)
             {
-                if (delta.Norm > 1e-8)
+                // A ballistic flyby still needs a live correction at periapsis.
+                if (kind == "Flyby" || delta.Norm > 1e-8)
                     list.Add(new FlightNode { kind = kind, body = body, ut = epoch + time, burn = V(delta) });
             }
             for (int i = 0; i < bodies.Length; i++)

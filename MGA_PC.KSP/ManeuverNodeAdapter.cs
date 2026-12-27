@@ -9,8 +9,14 @@ namespace MGA_PC.KSP
             return new Vector3d(c.X, c.Y, c.Z);
         }
 
+        internal static void RequireRails(Vessel vessel)
+        {
+            if (vessel==null || !vessel.packed)
+                throw new System.InvalidOperationException(MgaLoc.T("Aguarde o warp orbital antes de inserir nós."));
+        }
         public static ManeuverNode Add(Vessel vessel, double ut, Vec3d burn, Orbit patch = null)
         {
+            RequireRails(vessel);
             var body = (patch ?? vessel.orbit).referenceBody;
             var solver = vessel.patchedConicSolver;
             // Public AddManeuverNode may already have rebuilt the flight plan.

@@ -90,7 +90,7 @@ namespace MGA_PC.KSP
     public record ModuleEngines(bool isOperational, bool EngineIgnited, double realIsp, double maxThrust, double thrustPercentage);
     public record Vessel(Orbit orbit, IdealSolver patchedConicSolver)
     {
-        public bool packed => true;
+        public bool packed { get; init; } = true;
         public FlightCtrlState ctrlState { get; } = new();
         public string vesselName => "ideal";
         public T[] FindPartModulesImplementing<T>() => Array.Empty<T>();
