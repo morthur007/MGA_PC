@@ -293,6 +293,13 @@ namespace MGA_PC.KSP
                 return;
             if (stageLabel.Length > 0)
                 Tint(stageLabel, currentStage != null && currentStage.NeedsReplan ? Red : currentStage != null && currentStage.ResidualOrEditedNodes ? Amber : Plain);
+            if (plan != null && plan.plane.Active() && Ship?.orbit?.referenceBody?.bodyName == plan.departure.sequence.Last()
+                && Planetarium.GetUniversalTime() >= plan.boundaries.Last().ut - 60)
+            {
+                double actual=Ship.orbit.inclination;
+                Tint(MgaLoc.Format("Inclinação desejada {0:F2}° • obtida {1:F2}° • desvio {2:F2}°",plan.plane.requested,actual,actual-plan.plane.requested),
+                    plan.plane.OnTarget(actual) ? Plain : Amber);
+            }
             if(nodes.Schedule != null && nodes.Schedule.Length>0)
             {
                 BeginVertical(theme.Card);
@@ -450,7 +457,7 @@ namespace MGA_PC.KSP
             var live = solver.flightPlan.FirstOrDefault(o => o?.referenceBody == target && o.StartUT > exit.ut && o.StartUT < encounter && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
             double targetPe = plan.encounters[entry.leg - 1].pe;
             double safePe = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target, now));
-            if (live != null && TcmCheck.IsOnTarget(live.PeR, targetPe, safePe, target.Radius, out double missM))
+            if (live != null && NodeChain.MatchesPlane(plan,entry.leg,live) && TcmCheck.IsOnTarget(live.PeR, targetPe, safePe, target.Radius, out double missM))
             {
                 quote = MgaLoc.T("No alvo — nenhuma correção necessária.") + " " + entry.body + " ΔPe=" + Human.Error(missM);
                 Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview on_target body={entry.body} actualPe={live.PeR:F1} targetPe={targetPe:F1} missM={missM:F1}"));
@@ -461,7 +468,7 @@ namespace MGA_PC.KSP
             double end = Math.Min(entry.ut, live?.StartUT ?? entry.ut);
             var dsm = plan.nodes.LastOrDefault(n => n.kind == "DSM" && n.ut > exit.ut && n.ut < entry.ut);
             double begin = Math.Max(exit.ut, dsm == null ? exit.ut : dsm.ut + 1);
-            double min = Math.Max(Minimum(), Num(floorTcm)), limit = Num(maxTcm), cheapest = double.PositiveInfinity;
+            double min = plan.plane.CorrectionFloor(entry.leg,plan,Math.Max(Minimum(), Num(floorTcm))), limit = Num(maxTcm), cheapest = double.PositiveInfinity;
             bool avoidExitBoundary = stage != null && stage.Stage == FlightStage.EscapingOrigin;
             StateVector last = default;
             double chosenUT = 0;
@@ -484,7 +491,7 @@ namespace MGA_PC.KSP
                 chosenUT = ut;
                 var dv = plan.IsReturn(entry.leg)
                     ? LiveTarget.AimReturn(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, targetPe)
-                    : LiveTarget.AimEncounter(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, encounter);
+                    : plan.plane.Aim(plan, last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, encounter);
                 // Reject candidates that do not yield a finite safe encounter Pe (e.g., pe=NaN / reversed orbit).
                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, last, dv, ut, encounter);
                 if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
@@ -507,7 +514,7 @@ namespace MGA_PC.KSP
             quotedBudget = maxTcm;
             if (!ok && belowMin)
             {
-                if (plan.resonantPair > 0)
+                if (plan.resonantPair > 0 || plan.plane.Applies(entry.leg,plan))
                 {
                     quote = live != null && !(live.PeR >= safePe)
                         ? MgaLoc.Format("Periastro inseguro no encontro {0} com {1}. Não execute a próxima queima. Revise a TCM.",entry.leg,entry.body)
@@ -634,6 +641,14 @@ namespace MGA_PC.KSP
             Link(wide ? MgaLoc.T("Usar janela compacta") : MgaLoc.T("Ampliar janela"), () => wide = !wide);
             if (tab == 0)
             {
+                Label(MgaLoc.T("Inclinação de chegada"));
+                int mode = Toolbar(planeMode,planes);
+                bool reverse = retrograde;
+                string previous = planeDegrees;
+                if (planeMode==1 || planeMode==3) reverse = Toolbar(retrograde ? 1 : 0,senses)==1;
+                if (planeMode==3) Field(MgaLoc.T("Inclinação (0° a 90°)"),ref planeDegrees);
+                if (mode!=planeMode || reverse!=retrograde || previous!=planeDegrees)
+                    queue.Enqueue(() => { planeMode=mode; retrograde=reverse; ResetSearch(); });
                 bool exact = Toggle(exactOrder, MgaLoc.T("Sequência exata de flybys"));
                 if (exact != exactOrder)
                     queue.Enqueue(() => { exactOrder = exact; pickingFlyby = false; ResetSearch(); });

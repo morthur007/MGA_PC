@@ -15,6 +15,12 @@ namespace MGA_PC.KSP
         static string[] Counts = { "0", "1", "2", "3", "4" };
         static string[] Windows = { MgaLoc.T("Automática"), MgaLoc.T("Curta"), MgaLoc.T("Padrão"), MgaLoc.T("Longa") };
         static readonly string[] Span = ThemeGeometry.Spans;
+        int planeMode;
+        bool retrograde;
+        string planeDegrees = "30";
+        static string[] PlaneModes() => new[] { MgaLoc.T("Livre"), MgaLoc.T("Equatorial"), MgaLoc.T("Polar"), MgaLoc.T("Personalizada") };
+        static string[] Senses() => new[] { MgaLoc.T("Prógrada"), MgaLoc.T("Retrógrada") };
+        static string[] planes=PlaneModes(), senses=Senses();
         static string[] Captures = { MgaLoc.T("Passagem"), MgaLoc.T("Circular baixa"), MgaLoc.T("Elíptica (mín. Δv)"), MgaLoc.T("Circular alta") };
         static string[] Orders = { MgaLoc.T("Menor Δv total"), MgaLoc.T("Menor Δv ida"), MgaLoc.T("Mais rápida") };
         static string[] Headings = { MgaLoc.T("Ida + flybys"), MgaLoc.T("Chegada"), MgaLoc.T("Total (m/s)"), MgaLoc.T("Duração") };
@@ -56,6 +62,7 @@ namespace MGA_PC.KSP
             MgaLoc.Select(language);
             Tabs = new string[] { MgaLoc.T("Planejar"), MgaLoc.T("Inspecionar"), MgaLoc.T("Voar") };
             Windows = new string[] { MgaLoc.T("Automática"), MgaLoc.T("Curta"), MgaLoc.T("Padrão"), MgaLoc.T("Longa") };
+            planes=PlaneModes(); senses=Senses();
             Captures = new string[] { MgaLoc.T("Passagem"), MgaLoc.T("Circular baixa"), MgaLoc.T("Elíptica (mín. Δv)"), MgaLoc.T("Circular alta") };
             Orders = new string[] { MgaLoc.T("Menor Δv total"), MgaLoc.T("Menor Δv ida"), MgaLoc.T("Mais rápida") };
             Headings = new string[] { MgaLoc.T("Ida + flybys"), MgaLoc.T("Chegada"), MgaLoc.T("Total (m/s)"), MgaLoc.T("Duração") };
@@ -543,7 +550,11 @@ namespace MGA_PC.KSP
         readonly Dictionary<int,Rect> cardRects = new Dictionary<int,Rect>();
         void CompareCards()
         {
-            previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
+            if (work == null && job?.Unoriented > 0)
+                Tint(MgaLoc.Format("{0} rota(s) sem solução de inclinação. Revise o ângulo ou use Livre.",job.Unoriented),Amber);
+            if (planeMode != 0)
+                Tint(capture==0 ? MgaLoc.T("Inclinação de passagem via TCM.") : MgaLoc.T("Freio lunar indisponível com inclinação definida."),Amber);
+            else previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
             if (work == null && job?.Returns != null && job.Returns.Completed < job.Returns.Total)
                 Tint(MgaLoc.Format("Busca parcial de ressonâncias: {0}/{1} sequências examinadas, {2} concluídas. Aumente o tempo de busca.",
                     job.Returns.Checked, job.Returns.Total, job.Returns.Completed), Amber);
@@ -665,6 +676,16 @@ namespace MGA_PC.KSP
                 return;
             }
             GUILayout.Label(c.Route,theme.Heading);
+            if (plan != null && plan.plane.Active())
+            {
+                var a=plan.plane;
+                Tint(MgaLoc.Format("Inclinação desejada {0:F2}° • prevista {1:F2}° • desvio {2:F2}°",a.requested,a.achieved,a.achieved-a.requested),
+                    a.OnTarget(a.requested) ? Plain : Amber);
+                if (Math.Abs(a.Goal()-a.requested) > .001)
+                    Tint(MgaLoc.Format("Faixa de chegada via TCM de {0:F2}° a {1:F2}°",a.minimum,180-a.minimum),Amber);
+                Label(MgaLoc.Format("Δv adicional {0:F2} m/s • TCM {1:F2} • captura {2:F2} • circularização {3:F2}",
+                    a.correction+a.captureExtra+a.circleExtra,a.correction,a.captureExtra,a.circleExtra));
+            }
             if (plan != null && plan.resonantPair > 0)
             {
                 Label(MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));

@@ -129,6 +129,15 @@ namespace MGA_PC.KSP
             ManualEjection.OnExit = null;
         }
         public double Threshold { get; private set; } = NodeFrame.DefaultThreshold;
+        bool FinalCorrection(FlightNode n) => source.plane.aim != 0 && n.ut > source.boundaries[source.boundaries.Length-2].ut;
+
+        internal static bool MatchesPlane(FlightPlan plan,int leg,Orbit orbit)
+        {
+            if (!plan.plane.Applies(leg,plan) || plan.plane.aim==0) return true;
+            var state=KspOrbitAdapter.At(orbit,orbit.StartUT);
+            return state.R.Cross(state.V).Normalized().Dot(plan.plane.Incoming()) >= Math.Cos(Math.PI/1800);
+        }
+
         public void Apply(FlightPlan plan, bool all, bool tcm, double minimum)
         {
             if (!ManualEjection.Armed)
@@ -186,7 +195,7 @@ namespace MGA_PC.KSP
             ManualEjection.OnExit = (end, state) =>
             {
                 Status = $"Saída dt={end - aligned.exitUT:F5}s dr={(state.R - EjectionPlan.Read(aligned.exitPosition)).Norm:F2}m dv={(state.V - EjectionPlan.Read(aligned.exitVelocity)).Norm:F6}m/s";
-                if (tcm && plan.encounters.Length > 0)
+                if (tcm && plan.encounters.Length > 0 && !(plan.plane.aim!=0 && plan.encounters.Length==1))
                 {
                     try
                     {
@@ -201,7 +210,7 @@ namespace MGA_PC.KSP
                         {
                             if (KeplerPropagator.Propagate(solar, origin.CentralMu, time - end, out var current) != SolverStatus.Success)
                                 return null;
-                            return LiveTarget.AimEncounter(current, origin.CentralMu, time, entry, target.gravParameter, plan.departure.epochs[1]);
+                            return plan.plane.Aim(plan,current, origin.CentralMu, time, entry, target.gravParameter, plan.departure.epochs[1]);
                         }
                         if (!CourseCorrection.Select(Planetarium.GetUniversalTime(), end, entry.ut, TcmBudget, minimum, Evaluate,
                             out var correctionUT, out var correction, out var reason))
@@ -371,8 +380,10 @@ namespace MGA_PC.KSP
                 throw new InvalidOperationException("Sem patch válido para " + n.kind + " em " + n.body);
             if (n.kind == "TCM")
             {
-                var at = source.encounters[0];
-                var observed = solver.flightPlan.FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == at.body && o.StartUT > Aligned.exitUT);
+                var final = FinalCorrection(n);
+                var at = final ? source.encounters.Last() : source.encounters[0];
+                double lower = final ? source.boundaries[source.boundaries.Length-2].ut : Aligned.exitUT;
+                var observed = solver.flightPlan.FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == at.body && o.StartUT > lower);
                 if (!CourseCorrection.Allowed(Planetarium.GetUniversalTime(), n.ut, Math.Min(at.ut, observed?.StartUT ?? at.ut)))
                     throw new InvalidOperationException("TCM fora da janela futura. Re-sincronize.");
             }

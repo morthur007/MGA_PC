@@ -82,6 +82,14 @@ namespace MGA_PC.KSP
                 var moon = FlightGlobals.Bodies.Single(b => b.bodyName == brake.Moon);
                 return LunarFlight.Aim(brake, arrivalPatch, KspBodySnapshot.Capture(moon, brake.AimUT), nominal);
             }
+            if (nominal.kind == "TCM" && FinalCorrection(nominal))
+            {
+                var incoming = ship.patchedConicSolver.flightPlan.Last(o => o?.referenceBody?.bodyName == nominal.body &&
+                    o.StartUT <= nominal.ut && (o.EndUT >= nominal.ut || o.patchEndTransition == Orbit.PatchTransitionType.FINAL));
+                var trim = source.plane.Aim(source,KspOrbitAdapter.At(incoming,nominal.ut),incoming.referenceBody.gravParameter,
+                    nominal.ut,source.boundaries.Last(),source.arrivalMu,source.departure.epochs.Last());
+                return new FlightNode {kind=nominal.kind,body=nominal.body,ut=nominal.ut,burn=FlightPlan.V(trim)};
+            }
             if (nominal.kind != "Flyby" && nominal.kind != "Capture")
                 return nominal;
             var patches = ship.patchedConicSolver.flightPlan;
@@ -118,7 +126,7 @@ namespace MGA_PC.KSP
                     ut += Math.Ceiling((patch.StartUT - ut) / patch.period) * patch.period;
                 if (!(ut >= patch.StartUT && ut > Planetarium.GetUniversalTime()))
                     throw new InvalidOperationException(MgaLoc.T("Pe real indisponível"));
-                dv = source.CircleRadius > 0 ?
+                dv = source.plane.Active() ? source.plane.Capture(source,KspOrbitAdapter.At(patch,ut),body.gravParameter) : source.CircleRadius > 0 ?
                     Search.MoonBrake.Capture(KspOrbitAdapter.At(patch,ut),body.gravParameter,source.CircleRadius) :
                     LiveTarget.EncounterBurn(KspOrbitAdapter.At(patch, ut), body.gravParameter, source.boundaries[2 * leg - 1], null, nominal);
             }

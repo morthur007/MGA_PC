@@ -164,7 +164,10 @@ namespace MGA_PC.Search
                 return result.Choose(chosen.Moon);
             }
             result.brakeOptions = plan.brakeOptions;
-            return result.parkingRadius > 0 ? result.Choose(null) : result;
+            if (result.parkingRadius > 0) result = result.Choose(null);
+            if (plan.plane.Active() && !ArrivalPlane.Configure(result,end.CentralMu,plan.plane.requested,plan.plane))
+                throw Bad("Arrival.Plane",plan.plane.requested,"same orientation","A orientação de chegada não pôde ser recuperada. Replaneje.");
+            return result;
         }
     }
 }

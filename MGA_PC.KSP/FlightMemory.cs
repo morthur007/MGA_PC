@@ -11,7 +11,9 @@ namespace MGA_PC.KSP
     {
         public string id = "", system = "", status = "", max = "10", floor = "0.05", threshold = "0.01", start = "", width = "", budget = "", margin = "", apo = "", legs = "", ms = "";
         public string language="en";
-        public string parkingKm = "0";
+        public string parkingKm = "0", planeDegrees = "30";
+        public int planeMode;
+        public bool retrograde;
         public int tab = 0, selected = 0, to = 0, capture = 1;
         public bool keep = false, autoDump = false, earth = false, tcm = false, open = false, multi = true, dsm = false, grid = false, verified = false;
         // Optional UI payload. Existing saves default to compact mode.
@@ -33,6 +35,9 @@ namespace MGA_PC.KSP
             a.departure.sequence != null && b.departure.sequence != null &&
             a.resonantPair == b.resonantPair && a.returnYears == b.returnYears &&
             a.returnBranch == b.returnBranch && a.returnSeed == b.returnSeed &&
+            a.plane.strategy == b.plane.strategy && a.plane.aim == b.plane.aim &&
+            a.plane.branch == b.plane.branch && a.plane.approach == b.plane.approach &&
+            a.plane.requested == b.plane.requested && a.plane.fraction == b.plane.fraction &&
             a.captureMode == b.captureMode && a.selectedMoon == b.selectedMoon &&
             a.captureApo == b.captureApo && a.parkingRadius == b.parkingRadius &&
             a.encounters?.LastOrDefault()?.pe == b.encounters?.LastOrDefault()?.pe &&

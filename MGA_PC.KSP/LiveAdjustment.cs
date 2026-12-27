@@ -167,9 +167,9 @@ namespace MGA_PC.KSP
                         var at = KspOrbitAdapter.At(coast, t);
                         return plan.IsReturn(leg)
                             ? LiveTarget.AimReturn(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, plan.encounters[leg-1].pe)
-                            : LiveTarget.AimEncounter(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
+                            : plan.plane.Aim(plan, at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                     }
-                    if (CourseCorrection.Select(now, begin, deadline, TcmBudget, Math.Max(minimum, MinBurnable), Evaluate,
+                    if (CourseCorrection.Select(now, begin, deadline, TcmBudget, plan.plane.CorrectionFloor(leg,plan,Math.Max(minimum, MinBurnable)), Evaluate,
                         out var tc, out var correction, out var reason, prior.node?.UT))
                     {
                         var coast = At(primary, tc);
@@ -255,7 +255,8 @@ namespace MGA_PC.KSP
                         if (!fit.Value.Converged)
                             throw new InvalidOperationException("Flyby sem convergência até o próximo encontro: " + entry.body);
                     }
-                    var impulse = fit.HasValue ? fit.Value.Burn : nominal.kind == "Capture" && plan.CircleRadius > 0 ?
+                    var impulse = fit.HasValue ? fit.Value.Burn : nominal.kind == "Capture" && plan.plane.Active()
+                            ? plan.plane.Capture(plan,state,body.gravParameter) : nominal.kind == "Capture" && plan.CircleRadius > 0 ?
                         Search.MoonBrake.Capture(state, body.gravParameter, plan.CircleRadius) :
                         LiveTarget.EncounterBurn(state, body.gravParameter, entry, outbound, nominal);
                     if (nextOnly && nominal.kind == "Flyby" && outbound != null)
@@ -732,7 +733,7 @@ namespace MGA_PC.KSP
                         // keep any working TCM and proceed directly to downstream encounter health / rebuild.
                         double targetPe = plan.encounters[leg - 1].pe;
                         double safePe = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target, now));
-                        if (liveEntry != null && TcmCheck.IsOnTarget(liveEntry.PeR, targetPe, safePe, target.Radius, out double missM))
+                        if (liveEntry != null && NodeChain.MatchesPlane(plan,entry.leg,liveEntry) && TcmCheck.IsOnTarget(liveEntry.PeR, targetPe, safePe, target.Radius, out double missM))
                         {
                             result.OnTarget = true;
                             report.Add(FormattableString.Invariant($"on target {entry.body} (dPe={missM:F0} m, limit ±{TcmCheck.DeadbandMeters(target.Radius):F0} m, dtS={liveEntry.StartUT - entry.ut:F0}): no TCM needed, refitting downstream nodes"));
@@ -747,7 +748,7 @@ namespace MGA_PC.KSP
                                 .ToArray();
                             RemoveLegTcms(exit.ut, entry.ut);
 
-                            double minDv = Math.Max(minimum, MinBurnable);
+                            double minDv = plan.plane.CorrectionFloor(leg,plan,Math.Max(minimum, MinBurnable));
                             bool avoidExitBoundary = stage != null && stage.Stage == FlightStage.EscapingOrigin;
                             var targetSnapCheck = KspBodySnapshot.Capture(target, now);
                             Vec3d? Evaluate(double t)
@@ -757,7 +758,7 @@ namespace MGA_PC.KSP
                                 var stateAt = KspOrbitAdapter.At(coast, t);
                                 var dv = plan.IsReturn(leg)
                                     ? LiveTarget.AimReturn(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, targetPe)
-                                    : LiveTarget.AimEncounter(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
+                                    : plan.plane.Aim(plan, stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                                 // Reject candidates that do not actually produce a safe finite encounter Pe.
                                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, stateAt, dv, t, encounterUT);
                                 if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
@@ -797,7 +798,7 @@ namespace MGA_PC.KSP
                                     }
                                 }
                             }
-                            else if (belowMin && plan.resonantPair == 0)
+                            else if (belowMin && plan.resonantPair == 0 && !plan.plane.Applies(leg,plan))
                             {
                                 // Sub-floor correction (< floorTcm): treat as on-target, no TCM needed,
                                 // and still proceed to verify/rebuild downstream nodes.
@@ -980,7 +981,8 @@ namespace MGA_PC.KSP
                             if (!fit.Value.Converged)
                                 throw new InvalidOperationException("Flyby sem convergência até o próximo encontro");
                         }
-                        var impulse = fit.HasValue ? fit.Value.Burn : nominal.kind == "Capture" && plan.CircleRadius > 0
+                        var impulse = fit.HasValue ? fit.Value.Burn : nominal.kind == "Capture" && plan.plane.Active()
+                            ? plan.plane.Capture(plan,state,body.gravParameter) : nominal.kind == "Capture" && plan.CircleRadius > 0
                             ? Search.MoonBrake.Capture(state, body.gravParameter, plan.CircleRadius)
                             : LiveTarget.EncounterBurn(state, body.gravParameter, entry, outbound, nominal);
                         double nomDv = EjectionPlan.Read(nominal.burn).Norm;

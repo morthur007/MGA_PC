@@ -23,6 +23,7 @@ namespace MGA_PC
     public sealed class FlightPlan
     {
         public int version = 2;
+        public ArrivalPlane plane;
         public Search.CaptureAssistMode captureMode;
         public string selectedMoon;
         public Search.BrakePlan[] brakeOptions;
@@ -32,6 +33,11 @@ namespace MGA_PC
         // A mode switch never mutates the already tracked flight plan.
         public FlightPlan Choose(string moon)
         {
+            if (plane.Active())
+            {
+                if (!string.IsNullOrEmpty(moon)) throw new InvalidOperationException("Arrival plane requires direct approach");
+                return this;
+            }
             var copy = (FlightPlan)MemberwiseClone();
             copy.directCapture = directCapture?.Length == 1 ? directCapture : new[] { nodes.Single(n => n.kind == "Capture") };
             copy.captureMode = string.IsNullOrEmpty(moon) ? Search.CaptureAssistMode.Disabled : Search.CaptureAssistMode.SingleMoon;

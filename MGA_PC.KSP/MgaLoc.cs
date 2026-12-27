@@ -10,6 +10,22 @@ namespace MGA_PC.KSP
         internal static void Select(string code) => English=code!="pt-BR";
         internal static readonly Dictionary<string,string> Pairs=new Dictionary<string,string>(StringComparer.Ordinal)
         {
+            {"Livre","Free"},
+            {"Equatorial","Equatorial"},
+            {"Polar","Polar"},
+            {"Prógrada","Prograde"},
+            {"Retrógrada","Retrograde"},
+            {"Inclinação de chegada","Arrival inclination"},
+            {"Inclinação (0° a 90°)","Inclination (0° to 90°)"},
+            {"Selecione uma nave para orientar a chegada.","Select a vessel to set arrival inclination."},
+            {"Digite uma inclinação de 0° a 90° e escolha o sentido.","Enter an inclination from 0° to 90° and choose a direction."},
+            {"{0} rota(s) sem solução de inclinação. Revise o ângulo ou use Livre.","No inclination solution for {0} route(s). Check the angle or use Free."},
+            {"Inclinação de passagem via TCM.","Flyby inclination set by TCM."},
+            {"Freio lunar indisponível com inclinação definida.","Moon braking unavailable with a specified inclination."},
+            {"Inclinação desejada {0:F2}° • prevista {1:F2}° • desvio {2:F2}°","Requested inclination {0:F2}° • predicted {1:F2}° • error {2:F2}°"},
+            {"Inclinação desejada {0:F2}° • obtida {1:F2}° • desvio {2:F2}°","Requested inclination {0:F2}° • actual {1:F2}° • error {2:F2}°"},
+            {"Faixa de chegada via TCM de {0:F2}° a {1:F2}°","TCM arrival range {0:F2}° to {1:F2}°"},
+            {"Δv adicional {0:F2} m/s • TCM {1:F2} • captura {2:F2} • circularização {3:F2}","Extra Δv {0:F2} m/s • TCM {1:F2} • capture {2:F2} • circularization {3:F2}"},
             {"Sequência exata de flybys","Exact flyby sequence"},
             {"Busca parcial de ressonâncias: {0}/{1} sequências examinadas, {2} concluídas. Aumente o tempo de busca.","Partial resonance search: {0}/{1} sequences examined, {2} completed. Increase search time."},
             {"{0}: limite da SOI. Altitude efetiva: {1}.","{0}: SOI limit. Effective altitude: {1}."},

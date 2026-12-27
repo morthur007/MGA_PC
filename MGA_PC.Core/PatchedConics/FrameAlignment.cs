@@ -52,6 +52,7 @@ namespace MGA_PC
         public static void TurnInPlace(FlightPlan p, double angle)
         {
             int bodies = p.departure?.sequence?.Length ?? 0;
+            if (p.plane.Active()) p.plane.SetIncoming(EjectionPlan.Read(Turn(FlightPlan.V(p.plane.Incoming()),angle)));
             p.departure = Turn(p.departure, angle);
             p.nodes = p.nodes?.Select(n => Turn(n, angle)).ToArray();
             p.directCapture = p.directCapture?.Select(n => Turn(n, angle)).ToArray();

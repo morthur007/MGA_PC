@@ -297,6 +297,7 @@ namespace MGA_PC.KSP
                 selected = selected,
                 to = to,
                 capture = capture,
+                planeMode = planeMode, planeDegrees = planeDegrees, retrograde = retrograde,
                 parkingKm = parkingKm,
                 open = open,
                 tcm = tcm,
@@ -430,6 +431,9 @@ namespace MGA_PC.KSP
             tab = m.tab;
             to = m.to;
             capture = m.capture;
+            planeMode = m.planeMode;
+            planeDegrees = m.planeDegrees ?? "30";
+            retrograde = m.retrograde;
             parkingKm = m.parkingKm ?? "0";
             open = m.open;
             keep = m.keep;

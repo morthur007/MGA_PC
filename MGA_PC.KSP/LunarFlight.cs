@@ -125,7 +125,7 @@ namespace MGA_PC.KSP
             var state = KspOrbitAdapter.At(transfer,ut);
             if (!(Math.Abs(state.R.Norm-r) <= RadiusTolerance(r)))
                 throw Stop(transfer, MgaLoc.T("Raio de estacionamento incorreto em"));
-            return Updated(n,ut,Arrival.CircularBurn(state,mu));
+            return Updated(n,ut,plan.plane.Active() ? plan.plane.Burn(state,Math.Sqrt(mu/state.R.Norm),true) : Arrival.CircularBurn(state,mu));
         }
         static double RadiusTolerance(double r) => Math.Max(.1, 1e-9*r);
         internal static string CircleIssue(Orbit final, double r)

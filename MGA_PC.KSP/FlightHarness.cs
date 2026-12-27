@@ -345,6 +345,13 @@ namespace MGA_PC.KSP
                     Multi = multi,
                     Capture = capture != 0
                 };
+                if (planeMode != 0)
+                {
+                    if (!task.Vessel.HasValue) throw new InvalidOperationException(MgaLoc.T("Selecione uma nave para orientar a chegada."));
+                    double angle = planeMode == 1 ? 0 : planeMode == 2 ? 90 : Num(planeDegrees);
+                    if (!(angle >= 0 && angle <= 90)) throw new ArgumentException(MgaLoc.T("Digite uma inclinação de 0° a 90° e escolha o sentido."));
+                    task.Inclination = retrograde ? 180 - angle : angle;
+                }
                 if (exactOrder)
                 {
                     string issue = task.SetOrder(flybyOrder, width == "auto");

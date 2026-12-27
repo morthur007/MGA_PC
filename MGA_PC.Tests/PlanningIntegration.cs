@@ -28,7 +28,7 @@ public partial class Cases
         var json = JsonSerializer.Serialize(plan, PlanWriter.Options);
         PlanJson.Validate(json, "flightplan.json", false);
         var legacy = System.Text.Json.Nodes.JsonNode.Parse(json).AsObject();
-        foreach (var name in new[] { "resonantPair", "returnYears", "returnBranch", "returnSeed", "returnSolution" })
+        foreach (var name in new[] { "plane", "resonantPair", "returnYears", "returnBranch", "returnSeed", "returnSolution" })
             legacy.Remove(name);
         PlanJson.Validate(legacy.ToJsonString(), "legacy.json", false);
         That(plan.nodes.Select(n => n.kind), Is.EqualTo(new[] { "Ejection", "DSM", "Capture" }));
