@@ -27,7 +27,7 @@ namespace MGA_PC.KSP
             public bool IsCurrent(FlightPlan plan) =>
                 owner.plan == plan && owner.Ship == vessel && vessel.patchedConicSolver != null;
 
-            public ManeuverNode[] LiveNodes() => vessel.patchedConicSolver.maneuverNodes.ToArray();
+            public ManeuverNode[] LiveNodes() => vessel.patchedConicSolver.maneuverNodes.Where(n=>!owner.nodes.IsProbe(n)).ToArray();
 
             public StageReport Freeze(FlightPlan plan, out double now)
             {

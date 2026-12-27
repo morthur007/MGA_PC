@@ -36,7 +36,7 @@ namespace MGA_PC.KSP
         {
             if (ship == null || ship.patchedConicSolver == null || ship.patchedConicSolver.maneuverNodes == null)
                 throw new InvalidOperationException("Solver indisponível");
-            var live = ship.patchedConicSolver.maneuverNodes;
+            var live = ship.patchedConicSolver.maneuverNodes.Where(n=>!IsProbe(n)).ToList();
             if (live.Count != owned.Count)
                 throw new InvalidOperationException($"Quantidade de nós {live.Count}, esperados {owned.Count}");
             for (int i = 0; i < live.Count; i++)
@@ -111,6 +111,7 @@ namespace MGA_PC.KSP
         }
         public void Stop()
         {
+            ClearProbes();
             source = null;
             ship = null;
             owned.Clear();
@@ -147,15 +148,15 @@ namespace MGA_PC.KSP
                 throw new InvalidOperationException("Sem nave ativa");
             if (all && !v.packed)
                 Debug.LogWarning("[MGA_PC] Nave off-rails. Para múltiplos encontros, prefira warp on-rails se seguro.");
-            if (plan == source && ship == v && count > 0 && v.patchedConicSolver.maneuverNodes.Count == count)
+            if (plan == source && ship == v && count > 0 && v.patchedConicSolver.maneuverNodes.Count(n=>!IsProbe(n)) == count)
             {
                 if (blocked || frames < 5)
                     throw new InvalidOperationException("Revise patches e nós alterados");
                 if (next >= scheduled.Length)
                     throw new InvalidOperationException("Fim do plano");
-                chain = false;
-                AddNext();
                 chain = All = all;
+                singleStep = !all;
+                frames = 4;
                 return;
             }
             if (plan.version != 2 || plan.nodes.Length == 0 || plan.nodes[0].kind != "Ejection")
@@ -418,6 +419,7 @@ namespace MGA_PC.KSP
                 Stop();
                 return;
             }
+            if (ServiceProbes(Planetarium.GetUniversalTime())) return;
             if (ManualEjection.Waiting || ++frames != 5)
                 return;
             // Delayed observation only. No rollback decisions across physics ticks.
@@ -481,6 +483,12 @@ namespace MGA_PC.KSP
                 Status += "\n" + detail;
                 Debug.Log("[MGA_PC] encounter " + detail);
                 j++;
+            }
+            if (!blocked && All && chain && next==scheduled.Length && j==source.encounters.Length)
+            {
+                monitor=true;
+                deadline=0;
+                monitorAt=Clock+1;
             }
             // Do not report a missing future encounter after an earlier node failed.
             if (!blocked && chain && next == scheduled.Length && j < source.encounters.Length)

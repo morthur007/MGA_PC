@@ -141,6 +141,7 @@ namespace MGA_PC.KSP
         {
             selected = i;
             plan = cachedResults != null ? cachedResults[i] : job?.Results[i].Plan ?? plan;
+            nodes.SwitchingRoute(plan);
             notice = moonBlock = "";
             failure = false;
             ResetActions();
@@ -219,7 +220,7 @@ namespace MGA_PC.KSP
             var live = layoutAvailable ? layoutShip.patchedConicSolver.maneuverNodes : null;
             if (!view.Refresh(UnityEngine.Time.realtimeSinceStartup, layoutShip, orbit, live))
                 return;
-            int total = live?.Count ?? 0;
+            int total = live?.Count(n=>!nodes.IsProbe(n)) ?? 0;
             liveCount = total;
             CacheOrder(now);
             title = Current?.Route ?? (destinations.Length > 0 ? origin.bodyName + " → " + destinationNames[to % destinations.Length] : MgaLoc.T("Escolha uma órbita"));
@@ -390,6 +391,13 @@ namespace MGA_PC.KSP
                     Tint(Flow.ReviewBadge, Amber);
                     Link(Flow.Action(ScreenState.Restore, 0, false), ValidateRestored);
                 }
+                if (nodes.Probing)
+                {
+                    Tint(MgaLoc.T("Sondando encontros…"),Amber);
+                    Link(MgaLoc.T("Cancelar sondagem"),nodes.CancelProbe);
+                }
+                if (nodes.HasProbes) Tint(MgaLoc.T("Sonda de trajetória de 0 m/s — não executar."),Amber);
+                if (!string.IsNullOrEmpty(nodes.Incomplete)) Tint(nodes.Incomplete,Red);
                 bool enabledBefore = GUI.enabled;
                 GUI.enabled = !layoutBusy && work == null;
                 try

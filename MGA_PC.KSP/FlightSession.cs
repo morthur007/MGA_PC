@@ -24,7 +24,7 @@ namespace MGA_PC.KSP
         static int RailIndex => TimeWarp.fetch == null ? -1 : WarpSession.Lowest(TimeWarp.fetch.warpRates);
         bool AtRequestedRate => TimeWarp.fetch != null && TimeWarp.WarpMode == TimeWarp.Modes.HIGH &&
             TimeWarp.CurrentRateIndex == warp.Index && TimeWarp.CurrentRate == warp.Multiplier;
-        static bool Imminent(Vessel v, FlightPlan p, float rate)
+        bool Imminent(Vessel v, FlightPlan p, float rate)
         {
             double now = Planetarium.GetUniversalTime();
             if (p?.nodes != null)
@@ -32,7 +32,7 @@ namespace MGA_PC.KSP
                     if (WarpSession.Imminent(now, n.ut, rate)) return true;
             if (v.patchedConicSolver != null)
                 foreach (var n in v.patchedConicSolver.maneuverNodes)
-                    if (n != null && WarpSession.Imminent(now, n.UT, rate)) return true;
+                    if (nodes.ImminentNode(n,now,rate)) return true;
             return false;
         }
         static void Rate(int index) => TimeWarp.SetRate(index, true);
@@ -65,7 +65,7 @@ namespace MGA_PC.KSP
             }
             var liveNodes = nodes.Active(plan) ? nodes.SnapshotLiveNodes(now) :
                 (v.patchedConicSolver?.maneuverNodes ?? new System.Collections.Generic.List<ManeuverNode>())
-                .Where(n => n != null)
+                .Where(n => n != null && !nodes.IsProbe(n))
                 .Select(n => new StageNodeSnapshot(n.UT, false, n.DeltaV.magnitude))
                 .ToArray();
             var s = KspOrbitAdapter.At(v.orbit, now);
@@ -100,7 +100,7 @@ namespace MGA_PC.KSP
             lastClick = Time.realtimeSinceStartup;
             lastReconcile = null;
             var current = plan;
-            var existing = v.patchedConicSolver.maneuverNodes.ToArray();
+            var existing = v.patchedConicSolver.maneuverNodes.Where(n=>!nodes.IsProbe(n)).ToArray();
             if (Flow.LogApply(all, adjust, replacePlan == plan))
             {
                 Ux("ui_apply_clicked", "nodes=" + plan.nodes.Length);
@@ -217,11 +217,18 @@ namespace MGA_PC.KSP
             nodes.Tick();
             if (running && !nodes.Busy)
             {
+                if (nodes.Incomplete!=null)
+                {
+                    Finish(false);
+                    failure=true;
+                    notice=message=nodes.Incomplete;
+                    return;
+                }
                 if (asked?.Brake != null && full && !adjusting && !nodes.Drifted)
                 {
                     try
                     {
-                        if (nodes.Failed || nodes.Schedule.Length != Ship.patchedConicSolver.maneuverNodes.Count)
+                        if (nodes.Failed || nodes.Schedule.Length != Ship.patchedConicSolver.maneuverNodes.Count(n=>!nodes.IsProbe(n)))
                             throw new InvalidOperationException(nodes.Status.Split('|').Last().Trim());
                         moonError = LunarFlight.Verify(asked.Brake, Ship.patchedConicSolver.flightPlan, asked.CircleRadius);
                     }

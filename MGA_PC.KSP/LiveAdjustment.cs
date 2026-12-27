@@ -9,7 +9,7 @@ namespace MGA_PC.KSP
     {
         double prefixFloor;
         public double TcmBudget = 10, MinBurnable = .05;
-        public bool Busy => source != null && (frames < 5 || ManualEjection.Waiting || chain && next < scheduled.Length);
+        public bool Busy => Probing || source != null && (frames < 5 || ManualEjection.Waiting || chain && next < scheduled.Length);
 
         public void BeforeClear()
         {
@@ -19,6 +19,7 @@ namespace MGA_PC.KSP
                 Stop();
                 return;
             }
+            ClearProbes();
             // Preserve the itinerary after departure, without retaining deleted handles.
             verified = null;
             rebuildOrbit = null;
@@ -48,7 +49,7 @@ namespace MGA_PC.KSP
                 $"kind={kind} nodeUT={ut:R} nowUT={now:R} dvDiffMps={(diff.HasValue ? diff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "n/a")}";
             // A removed node may hold a recycled UT. Read timestamps only from live nodes
             // or the immutable schedule, never from stale references in owned.
-            foreach (var n in solver.maneuverNodes)
+            foreach (var n in solver.maneuverNodes.Where(item=>!IsProbe(item)))
             {
                 if (n == null)
                     continue;
@@ -475,7 +476,7 @@ namespace MGA_PC.KSP
             // Audit live nodes tolerantly: ignore past/residual nodes (e.g., MechJeb2 leftovers),
             // and keep track of unmatched nodes so we can cleanly replace stale future nodes.
             var staleToRemove = new List<ManeuverNode>();
-            foreach (var n in solver.maneuverNodes.ToArray())
+            foreach (var n in solver.maneuverNodes.Where(item=>!IsProbe(item)).ToArray())
             {
                 if (n == null) continue;
                 int idx = owned.FindIndex(item => ReferenceEquals(item, n));
@@ -507,7 +508,7 @@ namespace MGA_PC.KSP
                 else
                 {
                     Debug.Log(FormattableString.Invariant($"[MGA_PC] reconcile external_or_stale_node UT={n.UT:F2} dv={n.DeltaV.magnitude:G5} remove={rebuildRemaining}"));
-                    if (rebuildRemaining)
+                    if (rebuildRemaining && n.DeltaV.magnitude>0)
                         staleToRemove.Add(n);
                 }
             }
@@ -576,10 +577,10 @@ namespace MGA_PC.KSP
                     entries.RemoveAt(i);
                 }
                 // Also sweep any orphaned TCM node still in solver.maneuverNodes for this leg.
-                foreach (var n in solver.maneuverNodes.ToArray())
+                foreach (var n in solver.maneuverNodes.Where(item=>!IsProbe(item)).ToArray())
                 {
                     if (n == null || n.UT <= now) continue;
-                    if (n.UT > legExit + 1.0 && n.UT < legEntry - 1.0 &&
+                    if (n.DeltaV.magnitude>0 && n.UT > legExit + 1.0 && n.UT < legEntry - 1.0 &&
                         !plan.nodes.Any(p => p != null && p.kind != "TCM" && Math.Abs(p.ut - n.UT) <= 5.0))
                     {
                         n.RemoveSelf();
@@ -1082,6 +1083,12 @@ namespace MGA_PC.KSP
             }
 
             ReconcileOwnedAfterRebuild(entries, plan.nodes.Where(n => n != null && n.ut <= now).ToArray());
+            if (!incomplete && string.IsNullOrEmpty(result.Warning))
+            {
+                Incomplete=null;
+                monitor=true;
+                deadline=monitorAt=0;
+            }
             Threshold = minimum;
             CorrectionRequested = true;
             result.Summary = report.Count == 0 ? "Sem ajuste futuro" : string.Join(" | ", report);

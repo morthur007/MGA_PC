@@ -28,6 +28,9 @@ namespace MGA_PC.KSP
         public FlightPlan tracked;
         public EjectionPlan aligned;
         public SavedStep[] steps;
+        public ProbeMark[] probeMarks;
+        public bool watchEncounters;
+        public string incomplete;
 
         // Identical encounter times need not imply the same arrival orbit.
         internal static bool SameRoute(FlightPlan a, FlightPlan b) =>
@@ -121,6 +124,13 @@ namespace MGA_PC.KSP
             if (source == null || scheduled == null || RebindPending)
                 return;
             memory.tracked = source;
+            memory.watchEncounters=monitor || Probing;
+            memory.incomplete=Incomplete;
+            if (Probing && !duringFlight && next<scheduled.Length)
+                memory.incomplete=MgaLoc.Format("INCOMPLETO — confirme a passagem por {0} antes de continuar.",
+                    (pending ?? testingRemoval).target);
+            memory.probeMarks=probes.Where(p=>IsProbe(p.node)).Select(p=>new ProbeMark {
+                body=p.body, target=p.target, entry=p.entry, leg=p.leg, ut=p.ut, keep=p.keep }).ToArray();
             memory.aligned = Aligned;
             memory.status = Status;
             var solver = ship == null ? null : ship.patchedConicSolver;
@@ -158,7 +168,21 @@ namespace MGA_PC.KSP
             ship = vessel;
             Aligned = memory.aligned ?? memory.tracked.departure;
             var savedSteps = memory.steps ?? (memory.tracked.nodes ?? new FlightNode[0]).Select(n => new SavedStep { step = n, status = n.ut <= now ? "elapsed" : "pending" }).ToArray();
-            var liveNodes = vessel.patchedConicSolver.maneuverNodes;
+            var raw=vessel.patchedConicSolver.maneuverNodes;
+            Incomplete=memory.incomplete;
+            monitor=memory.watchEncounters;
+            foreach (var mark in memory.probeMarks ?? Array.Empty<ProbeMark>())
+            {
+                if (mark==null || mark.leg<0 || mark.leg>source.encounters.Length) continue;
+                if (mark.leg==0 ? source.Brake?.Moon!=mark.target || source.Brake.EntryUT!=mark.entry :
+                    source.encounters[mark.leg-1].body!=mark.target || source.encounters[mark.leg-1].ut!=mark.entry) continue;
+                var matches=raw.Where(mark.Matches).ToArray();
+                if (matches.Length!=1 || IsProbe(matches[0])) continue;
+                mark.node=matches[0];
+                probes.Add(mark);
+                if (mark.ut<=now+10) RemoveProbe(mark);
+            }
+            var liveNodes = raw.Where(n=>!IsProbe(n)).ToList();
             var list = new List<FlightNode>();
             int edited = 0, matchedByUt = 0, missing = 0, futureSaved = 0;
             // KSP may fire Bind/onVesselChange before populating patchedConicSolver.maneuverNodes.
@@ -166,7 +190,7 @@ namespace MGA_PC.KSP
             foreach (var s in savedSteps)
                 if (s?.step != null && s.step.ut > now && (s.status == "live" || s.status == "pending"))
                     futureSaved++;
-            if (liveNodes.Count == 0 && futureSaved > 0)
+            if (raw.Count == 0 && (futureSaved > 0 || memory.probeMarks?.Length>0))
             {
                 RebindPending = true;
                 scheduled = savedSteps.Where(x => x?.step != null).Select(x => x.step).OrderBy(x => x.ut).ToArray();
@@ -233,7 +257,7 @@ namespace MGA_PC.KSP
                 if (n == null || n.UT <= now || owned.Contains(n)) continue;
                 bool isNominal = memory.tracked.nodes != null && memory.tracked.nodes.Any(p => p != null && Math.Abs(p.ut - n.UT) <= 2.0);
                 // A TCM can only follow the origin SOI exit and is small; an ejection burn is neither.
-                bool plausibleTcm = n.UT > Aligned.exitUT && n.DeltaV.magnitude <= Math.Max(50.0, TcmBudget);
+                bool plausibleTcm = n.UT > Aligned.exitUT && n.DeltaV.magnitude>0 && n.DeltaV.magnitude <= Math.Max(50.0, TcmBudget);
                 if (!isNominal && !plausibleTcm)
                     Debug.LogWarning(FormattableString.Invariant($"[MGA_PC] rebind extra_node_not_tcm UT={n.UT:F2} exitUT={Aligned.exitUT:F2} dv={n.DeltaV.magnitude:G5}"));
                 if (!isNominal && plausibleTcm)
@@ -254,14 +278,14 @@ namespace MGA_PC.KSP
             blocked = false;
             chain = All = false;
             prefixFloor = Aligned.ut - .001;
-            Status = MgaLoc.Format("Plano restaurado • {0} nós reconhecidos. Confirme o reajuste.", count);
+            Status = Incomplete ?? MgaLoc.Format("Plano restaurado • {0} nós reconhecidos. Confirme o reajuste.", count);
             Debug.Log(FormattableString.Invariant($"[MGA_PC] rebind ok matched={count} saved={savedSteps.Length} live={liveNodes.Count} matchedByUt={matchedByUt} edited={edited} missing={missing} nowUT={now:F1}"));
         }
         internal StageNodeSnapshot[] SnapshotLiveNodes(double now)
         {
             if (ship == null || ship.patchedConicSolver == null || ship.patchedConicSolver.maneuverNodes == null)
                 return new StageNodeSnapshot[0];
-            var live = ship.patchedConicSolver.maneuverNodes;
+            var live = ship.patchedConicSolver.maneuverNodes.Where(n=>!IsProbe(n)).ToList();
             var result = new List<StageNodeSnapshot>(live.Count);
             for (int i = 0; i < live.Count; i++)
             {

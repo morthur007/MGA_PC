@@ -43,11 +43,16 @@ namespace MGA_PC.KSP
             }
             double now = Planetarium.GetUniversalTime();
             var stage = RefreshStage(now, true);
-            bool anyUnrecognized = layoutShip.patchedConicSolver.maneuverNodes.Any(n => n != null && n.UT > now && !nodes.Recognized(n, out _));
+            bool anyUnrecognized = layoutShip.patchedConicSolver.maneuverNodes.Any(n => n != null && n.UT > now && !nodes.IsProbe(n) && !nodes.Recognized(n, out _));
             Debug.Log(FormattableString.Invariant($"[MGA_PC] validate_restored unrecognized={anyUnrecognized} {stage?.Summary ?? "stage=none"}"));
             review = false;
             view.Invalidate();
-            if (stage != null && stage.NeedsReplan)
+            if (!string.IsNullOrEmpty(nodes.Incomplete))
+            {
+                failure=true;
+                notice=nodes.Incomplete;
+            }
+            else if (stage != null && stage.NeedsReplan)
             {
                 failure = true;
                 notice = stage.Stage == FlightStage.MissedEjection ? ReviewPolicy.Missed : MgaLoc.T("Fora da rota planejada. Replaneje a partir da órbita atual.");
@@ -93,7 +98,7 @@ namespace MGA_PC.KSP
             canAdjust = Flow.ShowFlight(review) && layoutAvailable && plan != null && (nodes.Active(plan) || plan.departure?.sequence?.Length >= 2) && plan.boundaries?.Length > 0;
             if (!layoutAvailable)
                 return;
-            var list = layoutShip.patchedConicSolver.maneuverNodes;
+            var list = layoutShip.patchedConicSolver.maneuverNodes?.Where(n=>!nodes.IsProbe(n)).ToList();
             if (list == null)
                 return;
             if (plan != null)
@@ -182,7 +187,7 @@ namespace MGA_PC.KSP
                 return "";
             if (p.CircleRadius > 0)
             {
-                var final = Ship.patchedConicSolver.maneuverNodes.LastOrDefault()?.nextPatch;
+                var final = Ship.patchedConicSolver.maneuverNodes.LastOrDefault(n=>!nodes.IsProbe(n))?.nextPatch;
                 if (final?.referenceBody?.bodyName == p.encounters.Last().body)
                     return MgaLoc.T(" • Erro de Pe em ") + final.referenceBody.bodyName + " " + Human.Error(final.PeR - p.CircleRadius);
                 return MgaLoc.T(" • chegada fora dos trechos visíveis");
@@ -390,7 +395,7 @@ namespace MGA_PC.KSP
             var v = Ship;
             if (v?.orbit == null || v.mainBody == null || v.patchedConicSolver?.maneuverNodes == null)
                 throw new InvalidOperationException("Aguarde a órbita da nave.");
-            return ReviewPolicy.Decide(plan.departure, now, v.patchedConicSolver.maneuverNodes.Count,
+            return ReviewPolicy.Decide(plan.departure, now, v.patchedConicSolver.maneuverNodes.Count(n=>!nodes.IsProbe(n)),
                 v.mainBody.bodyName, v.orbit.eccentricity < 1 ? v.orbit.ApR : -1, v.mainBody.sphereOfInfluence);
         }
         ReviewAction reviewed;
@@ -420,7 +425,7 @@ namespace MGA_PC.KSP
             }
             if (stage != null && stage.Stage == FlightStage.PreEjection)
             {
-                if (Ship.patchedConicSolver.maneuverNodes.Count == 0)
+                if (Ship.patchedConicSolver.maneuverNodes.Count(n=>!nodes.IsProbe(n)) == 0)
                 {
                     reviewed = ReviewAction.Rebuild;
                     quote = MgaLoc.T("Não há nós no mapa. Recriar a cadeia completa antes da ejeção?");
