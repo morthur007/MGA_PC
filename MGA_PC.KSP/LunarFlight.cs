@@ -48,7 +48,7 @@ namespace MGA_PC.KSP
                 throw Stop(o, MgaLoc.T("SOI secundária"));
             }
             if (allowMoon && hits != 1)
-                throw new InvalidOperationException(MgaLoc.Format("Sem passagem confirmada em {0}. Confira o limite de encontros.",b.Moon));
+                throw new InvalidOperationException(MgaLoc.Format("Passagem por {0} ausente na trajetória do jogo. Confira a mira lunar e os trechos no mapa.",b.Moon));
         }
         internal static FlightNode Aim(BrakePlan b, Orbit patch, BodySnapshot moon, FlightNode n)
         {
@@ -82,7 +82,7 @@ namespace MGA_PC.KSP
             Corridor(patches, b, b.AimUT, recovery ? double.MaxValue : b.PeUT, true, recovery);
             var back = patches.FirstOrDefault(o => o?.referenceBody?.bodyName == b.Planet && o.StartUT > b.MoonPeUT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
             if (back == null)
-                throw new InvalidOperationException(MgaLoc.T("Sem retorno ao planeta. Confira o limite de encontros."));
+                throw new InvalidOperationException(MgaLoc.T("Retorno ao planeta ausente. Confira os trechos no mapa."));
             CheckSafe(back, b.Margin);
             var expected = new StateVector(EjectionPlan.Read(b.ReturnR), EjectionPlan.Read(b.ReturnV));
             if (KeplerPropagator.Propagate(expected, back.referenceBody.gravParameter, back.StartUT - b.ExitUT, out var aligned) != SolverStatus.Success)

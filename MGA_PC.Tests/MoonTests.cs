@@ -138,6 +138,12 @@ public partial class Cases
             That(blocked.Message, Does.Contain(foreign.Name));
             That(blocked.Message, Does.Contain("Pe alt."));
             var later = unexpected with {StartUT=returnUt+1, EndUT=returnUt+2};
+            foreach (string language in new[]{"pt-BR","en"})
+            {
+                using var locale = new LocaleScope(language);
+                var absent=Assert.Throws<InvalidOperationException>(()=>LunarFlight.Return(x,new[]{later with {StartUT=x.PeUT+1,EndUT=x.PeUT+2}}));
+                That(absent.Message, Does.Contain(x.Moon).And.Contain(language=="en"?"map":"mapa").And.Not.Contain("limit"));
+            }
             Assert.Throws<InvalidOperationException>(()=>LunarFlight.Verify(x,patches.Concat(new[]{later})));
             Assert.Throws<InvalidOperationException>(() => LunarFlight.Corridor(new[] { moonArc with { PeR = m.Safe } }, x, x.AimUT, x.PeUT, true));
             That(chosen.Choose(null).Brake, Is.Null);
