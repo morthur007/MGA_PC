@@ -104,7 +104,7 @@ namespace MGA_PC.KSP
         }
         public enum PatchTransitionType
         {
-            FINAL, MANEUVER, ENCOUNTER, INITIAL
+            FINAL, MANEUVER, ENCOUNTER, INITIAL, ESCAPE
         }
         public PatchTransitionType patchStartTransition { get; init; } = post ? PatchTransitionType.MANEUVER : PatchTransitionType.ENCOUNTER;
         public PatchTransitionType patchEndTransition { get; init; } = PatchTransitionType.ENCOUNTER;
@@ -189,7 +189,7 @@ namespace MGA_PC.KSP
                     var planet = bodies[i - 1].At(last.EndUT - epoch);
                     var solar = new StateVector(planet.R + escape.R, planet.V + escape.V);
                     var sun = new BodySnapshot("Sun", b.CentralMu, b.CentralRadius, 0, 1e14, solar, b.CentralMu, b.CentralRadius);
-                    flightPlan.Add(new Orbit(new Body(sun), last.EndUT, epoch + entry.EntryTime, 0, solar));
+                    flightPlan.Add(new Orbit(new Body(sun), last.EndUT, epoch + entry.EntryTime, 0, solar) { patchStartTransition=Orbit.PatchTransitionType.ESCAPE });
                     o = new Orbit(new Body(b), epoch + entry.EntryTime, burn, tr.Periapsis[i] + entry.PeError + (i == 1 && maneuverNodes.Count >= 2 ? InjectPe : 0), entry.LocalEntry);
                 }
                 if (HideKerbin && i==2)
