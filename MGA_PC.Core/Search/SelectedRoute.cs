@@ -161,7 +161,14 @@ namespace MGA_PC.Search
                     throw Bad("Moon.Brake", solution == null ? "unavailable" : RefitFailure.Value(solution.MoonAssistedEllipticalCaptureDv)+","+solution.Ballistic,
                         "dv<="+RefitFailure.Value(chosen.MoonAssistedEllipticalCaptureDv+1)+" ballistic="+chosen.Ballistic, "O freio lunar mudou. Revise a captura direta.");
                 result.brakeOptions = new[] { solution };
-                return result.Choose(chosen.Moon);
+                if (!plan.plane.Active()) return result.Choose(chosen.Moon);
+                if (result.parkingRadius > 0) result = result.Choose(null);
+                if (ArrivalPlane.Configure(result,end.CentralMu,plan.plane.requested,plan.directPlane))
+                {
+                    try { return result.Choose(chosen.Moon,plan.plane); }
+                    catch (InvalidOperationException) { }
+                }
+                throw Bad("Moon.Plane",chosen.Moon,"same orientation","Inclinação incompatível após a lua. Use a captura direta.");
             }
             result.brakeOptions = plan.brakeOptions;
             if (result.parkingRadius > 0) result = result.Choose(null);

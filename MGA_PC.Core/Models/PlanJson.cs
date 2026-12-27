@@ -50,7 +50,7 @@ namespace MGA_PC
         void Value(Type t, string name)
         {
             field = name;
-            if (name == "$.selectedMoon" || name == "$.directCapture" || name == "$.brakeOptions")
+            if (name == "$.directNodes" || name == "$.selectedMoon" || name == "$.directCapture" || name == "$.brakeOptions")
             {
                 if (Peek() == 'n' && text.Substring(pos).StartsWith("null", StringComparison.Ordinal))
                 {
@@ -123,7 +123,7 @@ namespace MGA_PC
                 }
             foreach (var f in t.GetFields())
                 if (!seen.Contains(f.Name) && !(t == typeof(Search.BrakePlan) && f.Name == "MoonMargin") &&
-                    !(t == typeof(FlightPlan) && (f.Name == "plane" || f.Name == "resonantPair" || f.Name == "returnYears" ||
+                    !(t == typeof(FlightPlan) && (f.Name == "directNodes" || f.Name == "directPlane" || f.Name == "plane" || f.Name == "resonantPair" || f.Name == "returnYears" ||
                         f.Name == "returnBranch" || f.Name == "returnSeed" || f.Name == "returnSolution" ||
                         f.Name == "parkingRadius" || f.Name == "arrivalMu")) &&
                     !(t == typeof(FlightNode) && f.Name == "closedLoopCorrectionDv") && !(t == typeof(FlightPlan) && (f.Name == "directCapture" || f.Name == "selectedMoon" || f.Name == "captureMode" || f.Name == "brakeOptions" || f.Name == "seed" || f.Name == "altitudes" || f.Name == "secondaryMoonEncounters" || f.Name == "captureApo" || f.Name == "boundaries" || f.Name == "gateCResidual" || f.Name == "initialResidual" || f.Name == "iterations")))

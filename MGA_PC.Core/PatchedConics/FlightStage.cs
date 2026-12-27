@@ -53,17 +53,31 @@ namespace MGA_PC
     {
         public const double ExtremeSensitivityMPerMps = 1e7;
 
+        public static double ArrivalTolerance(double altitude) => Max(1000, .001 * altitude);
+
+        // Only an additional trim of an already safe arrival is optional.
+        public static bool OptionalTrim(string kind, bool final, bool existing, double? livePe, double safePe) =>
+            kind == "TCM" && final && !existing && livePe.HasValue && MathCompat.IsFinite(livePe.Value) && livePe.Value >= safePe;
+
+        public static bool ImprovesArrival(double current, double predicted, double target, double radius, bool planeMismatch)
+        {
+            double error = Abs(predicted-target);
+            return error < Abs(current-target) || planeMismatch && error <= ArrivalTolerance(target-radius);
+        }
+
+        public static bool SkipTrim(bool optional, double dv) => optional && dv < .1;
+
         public static double DeadbandMeters(double bodyRadius) =>
             Max(1000.0, 0.01 * Max(0.0, bodyRadius));
 
-        public static bool IsOnTarget(double actualPeR, double targetPeR, double safePeR, double bodyRadius, out double missMeters)
+        public static bool IsOnTarget(double actualPeR, double targetPeR, double safePeR, double bodyRadius, out double missMeters, bool arrival = false)
         {
             missMeters = actualPeR - targetPeR;
             if (!MathCompat.IsFinite(actualPeR) || !MathCompat.IsFinite(targetPeR) || !MathCompat.IsFinite(safePeR))
                 return false;
             if (actualPeR < safePeR)
                 return false;
-            double tol = DeadbandMeters(bodyRadius);
+            double tol = arrival ? ArrivalTolerance(targetPeR-bodyRadius) : DeadbandMeters(bodyRadius);
             return Abs(missMeters) <= tol;
         }
 

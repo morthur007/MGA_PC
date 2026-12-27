@@ -234,7 +234,7 @@ namespace MGA_PC.KSP
                     {
                         if (nodes.Failed || nodes.Schedule.Length != Ship.patchedConicSolver.maneuverNodes.Count(n=>!nodes.IsProbe(n)))
                             throw new InvalidOperationException(nodes.Status.Split('|').Last().Trim());
-                        moonError = LunarFlight.Verify(asked.Brake, Ship.patchedConicSolver.flightPlan, asked.CircleRadius);
+                        moonError = LunarFlight.Verify(asked.Brake, Ship.patchedConicSolver.flightPlan, asked.CircleRadius, asked.plane);
                     }
                     catch (Exception e)
                     {

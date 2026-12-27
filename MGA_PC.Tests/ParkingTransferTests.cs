@@ -81,6 +81,8 @@ public partial class Cases
             patch with { EndUT=final.ut-100 },first.ut));
         That(LunarFlight.CircleIssue(patch,r),Is.Not.Null);
         That(LunarFlight.CircleIssue(patch with { PeR=r,eccentricity=0 },r),Is.Null);
+        That(LunarFlight.CircleIssue(patch with { PeR=r+100000,eccentricity=0 },r),Is.Null);
+        That(LunarFlight.CircleIssue(patch with { PeR=5e6,eccentricity=0 },r),Is.Not.Null);
     }
 
     [Test]

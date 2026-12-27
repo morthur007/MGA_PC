@@ -221,6 +221,20 @@ namespace MGA_PC.KSP
                             Debug.Log("[MGA_PC] " + Status);
                             return;
                         }
+                        var live = Current(v.patchedConicSolver.flightPlan).FirstOrDefault(o=>o.referenceBody==target &&
+                            o.StartUT>end && o.StartUT<plan.departure.epochs[1] && o.patchStartTransition!=Orbit.PatchTransitionType.MANEUVER);
+                        double safe = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target,end));
+                        bool optional = TcmCheck.OptionalTrim("TCM",plan.encounters.Length==1,false,live?.PeR,safe);
+                        if (optional && TcmCheck.IsOnTarget(live.PeR,plan.encounters[0].pe,safe,target.Radius,out _,true))
+                        {
+                            Status += " | " + MgaLoc.T("No alvo — nenhuma correção necessária.");
+                            return;
+                        }
+                        if (TcmCheck.SkipTrim(optional,correction.Norm))
+                        {
+                            Status += " | " + MgaLoc.T("Ajuste de chegada abaixo do mínimo. Confira a órbita.");
+                            return;
+                        }
                         Status += $" TCM calculada {correction.Norm:F7}m/s";
                         {
                             var list = scheduled.ToList();

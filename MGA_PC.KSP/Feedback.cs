@@ -99,7 +99,7 @@ namespace MGA_PC.KSP
             {
                 var actual = ship.patchedConicSolver.flightPlan;
                 if (nominal.kind == "Capture")
-                    return LunarFlight.Capture(brake, LunarFlight.Return(brake, actual), nominal, source.CircleRadius);
+                    return LunarFlight.Capture(brake, LunarFlight.Return(brake, actual), nominal, source.CircleRadius, plan: source);
                 var arrivalPatch = verifiedArrival ?? actual.FirstOrDefault(o => o?.referenceBody?.bodyName == brake.Planet && o.StartUT > owned.Last().UT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
                 if (arrivalPatch == null)
                     throw new InvalidOperationException(MgaLoc.Format("Sem entrada em {0}",brake.Planet));

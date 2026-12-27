@@ -74,6 +74,8 @@ public partial class Cases
             var fit=Fit();
             Console.WriteLine($"leg={i} dv={fit.Burn.Norm:R} residual={fit.ResidualMps:R} dr={fit.NextDrM:R}");
             That(fit.Converged,Is.True);
+            Assert.That(fit.NextDrM,Is.LessThanOrEqualTo(1),$"flyby {i} -> {next.body}");
+            That(TcmCheck.SkipTrim(TcmCheck.OptionalTrim(n.kind,false,false,b.Radius,b.Radius),fit.Burn.Norm),Is.False);
             if(i==pair){
                 int saved=plan.returnBranch;
                 plan.returnBranch=99;

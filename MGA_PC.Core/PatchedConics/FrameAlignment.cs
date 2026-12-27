@@ -53,6 +53,8 @@ namespace MGA_PC
         {
             int bodies = p.departure?.sequence?.Length ?? 0;
             if (p.plane.Active()) p.plane.SetIncoming(EjectionPlan.Read(Turn(FlightPlan.V(p.plane.Incoming()),angle)));
+            if (p.directPlane.Active()) p.directPlane.SetIncoming(EjectionPlan.Read(Turn(FlightPlan.V(p.directPlane.Incoming()),angle)));
+            p.directNodes = p.directNodes?.Select(n => Turn(n, angle)).ToArray();
             p.departure = Turn(p.departure, angle);
             p.nodes = p.nodes?.Select(n => Turn(n, angle)).ToArray();
             p.directCapture = p.directCapture?.Select(n => Turn(n, angle)).ToArray();

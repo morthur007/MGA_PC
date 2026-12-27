@@ -22,8 +22,6 @@ namespace MGA_PC
             normalY=value.Y;
             normalZ=value.Z;
         }
-        public double CorrectionFloor(int leg,FlightPlan plan,double floor) =>
-            Applies(leg,plan) ? Max(.05,floor) : floor;
         public bool Active() => strategy != 0;
         public bool Applies(int leg, FlightPlan plan) => Active() && leg == plan.encounters.Length;
         public double Goal() => Max(minimum, Min(180 - minimum, requested));
@@ -123,20 +121,23 @@ namespace MGA_PC
         public Vec3d Capture(FlightPlan p, StateVector s, double mu)
         {
             double r = s.R.Norm;
-            double ap = p.parkingRadius > 0 ? p.parkingRadius : p.captureApo;
+            double ap = p.Brake != null ? (p.CircleRadius > 0 ? p.CircleRadius : p.Brake.Ap) :
+                p.parkingRadius > 0 ? p.parkingRadius : p.captureApo;
             return Burn(s, ap > 0 ? Sqrt(mu*(2/r-2/(r+ap))) : Sqrt(mu/r),false);
         }
 
         public static bool Configure(FlightPlan plan, double primaryMu, double degrees, ArrivalPlane locked = default)
         {
-            if (!(degrees >= 0 && degrees <= 180) || plan.Brake != null) return false;
+            if (!(degrees >= 0 && degrees <= 180)) return false;
+            var brake = plan.Brake;
             var entry = plan.boundaries.Last();
             var e = plan.encounters.Last();
             double mu = plan.arrivalMu, encounter = plan.departure.epochs.Last();
-            var local = Local(entry);
-            if (KeplerPropagator.Propagate(local,mu,encounter-entry.ut,out var original)!=SolverStatus.Success) return false;
-            var vin = Asymptote(local,mu);
-            Normal(vin,degrees,1,out var minimum);
+            var local = brake == null ? Local(entry) :
+                new StateVector(EjectionPlan.Read(brake.ReturnR), EjectionPlan.Read(brake.ReturnV));
+            double dt = brake == null ? encounter-entry.ut : brake.PeUT-brake.ExitUT;
+            if (KeplerPropagator.Propagate(local,mu,dt,out var original)!=SolverStatus.Success) return false;
+            Normal(brake == null ? Asymptote(local,mu) : original.R,degrees,1,out var minimum);
             var capture = plan.nodes.FirstOrDefault(n=>n.kind=="Capture");
             var circle = plan.nodes.FirstOrDefault(n=>n.kind=="Circularize");
             var exit = plan.boundaries[plan.boundaries.Length-2];
@@ -155,7 +156,7 @@ namespace MGA_PC
                 Vec3d circ = default;
                 if (circle != null)
                 {
-                    double r = plan.parkingRadius;
+                    double r = plan.CircleRadius;
                     var apo = new StateVector(-r*at.R.Normalized(), -(post.R.Norm/r)*post.V);
                     circ = option.Burn(apo,Sqrt(mu/r),true);
                     post = new StateVector(apo.R,apo.V+circ);
@@ -183,7 +184,11 @@ namespace MGA_PC
                 }
             }
             Turns(new ArrivalPlane{requested=degrees,minimum=minimum},original,default,0);
-            for(int side=-1;side<=1;side+=2)
+            // With a lunar pass the incoming trajectory is fixed. A ballistic
+            // capture with no burn can only keep its natural plane.
+            if (brake != null && capture == null)
+                Consider(new ArrivalPlane{requested=degrees,strategy=1},original,default,0);
+            for(int side=-1;brake==null && side<=1;side+=2)
             for(int mode=1;mode<=2;mode++)
             {
                 if (locked.Active() && (mode!=locked.aim || side!=locked.approach)) continue;
@@ -199,7 +204,7 @@ namespace MGA_PC
                     Turns(option,at,dv,ut);
                 }
             }
-            if (!best.Active()) return false;
+            if (!best.Active() || brake != null && !best.OnTarget(degrees)) return false;
             plan.plane=best;
             var nodes=plan.nodes.ToList();
             if (capture!=null) capture.burn=FlightPlan.V(bestCap);

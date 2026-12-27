@@ -86,4 +86,72 @@ public partial class Cases
         }
         Near(ArrivalPlane.Inclination(actual),p.plane.achieved,.001);
     }
+
+    [TestCase("Flyby",true,800000d,false,TestName="TinyFlybyIsNeverFiltered")]
+    [TestCase("TCM",true,null,false,TestName="MissingEncounterRecoveryHasNoTrimFloor")]
+    [TestCase("TCM",true,699999d,false,TestName="UnsafePeriapsisRecoveryHasNoTrimFloor")]
+    [TestCase("TCM",false,800000d,false)]
+    [TestCase("TCM",true,800000d,true)]
+    public void ArrivalTrimExceptions(string kind,bool final,double? pe,bool existing)
+    {
+        var optional=TcmCheck.OptionalTrim(kind,final,existing,pe,700000);
+        That(TcmCheck.SkipTrim(optional,.075),Is.False);
+    }
+
+    [Test]
+    public void ArrivalTrimThresholds()
+    {
+        var optional=TcmCheck.OptionalTrim("TCM",true,false,800000,700000);
+        That(TcmCheck.SkipTrim(optional,.09999),Is.True);
+        That(TcmCheck.SkipTrim(optional,.1),Is.False);
+        That(TcmCheck.IsOnTarget(801000,800000,700000,600000,out _,true),Is.True);
+        That(TcmCheck.IsOnTarget(801001,800000,700000,600000,out _,true),Is.False);
+        That(TcmCheck.IsOnTarget(699999,700000,700000,600000,out _,true),Is.False);
+        That(TcmCheck.ImprovesArrival(802000,803000,800000,600000,false),Is.False);
+        That(TcmCheck.ImprovesArrival(802000,800500,800000,600000,false),Is.True);
+        Near(TcmCheck.ArrivalTolerance(15000000),15000,1e-8);
+    }
+
+    [TestCase(90)]
+    [TestCase(0)]
+    public void LunarPlaneSelection(double degrees)
+    {
+        var id=degrees==90 ? "8996629" : "7075682";
+        var job=LunarBatch(1,1,id);
+        job.Inclination=degrees;
+        var row=job.Results.Single();
+        var direct=row.Plan;
+        That(ArrivalPlane.Configure(direct,job.To.CentralMu,degrees),Is.True);
+        var original=direct.nodes.SelectMany(n=>n.burn).ToArray();
+        job.Polish(default);
+        if (degrees==0)
+        {
+            That(row.BrakeDiagnostic,Does.Contain("inclina").IgnoreCase);
+            That(row.Plan.Choose(null).Brake,Is.Null);
+            return;
+        }
+        That(row.Plan.brakeOptions,Is.Not.Empty);
+        foreach(var option in row.Plan.brakeOptions)
+        {
+            var via=row.Plan.Choose(option.Moon);
+            That(via.plane.aim,Is.Zero);
+            Near(via.plane.achieved,degrees,.1);
+            Near(via.departure.total+via.ArrivalSaving(via.Brake),direct.departure.total,1e-6);
+            That(via.nodes.Any(n=>n.kind=="TCM"),Is.False);
+            PlanJson.Validate(JsonSerializer.Serialize(via,PlanWriter.Options),"lunar.json",false);
+            var root=new ConfigNode();
+            new FlightStore().Save(root,new FlightMemory{id="moon",tracked=via,results=new[]{via}});
+            var store=new FlightStore();store.Load(root);
+            var saved=store.Find("moon").tracked;
+            That(saved.plane,Is.EqualTo(via.plane));
+            var data=FlightData.Load(Path.Combine(DumpPath(id), "01-state.json"));
+            var seq=saved.departure.sequence.Select(name=>data.Find(name).Snapshot(data.Find(saved.departure.parent),data.Ut.Value,false)).ToArray();
+            var refit=SelectedRoute.Refit(saved,seq,job.Vessel.Value,job.Tree.Children(job.To.Name).ToArray());
+            That(refit.plane.branch,Is.EqualTo(saved.plane.branch));
+            That(refit.plane.strategy,Is.EqualTo(saved.plane.strategy));
+            Near(refit.plane.achieved,degrees,.1);
+            That(saved.Choose(null).nodes.SelectMany(n=>n.burn),Is.EqualTo(original));
+            That(saved.Choose(null).plane,Is.EqualTo(direct.plane));
+        }
+    }
 }

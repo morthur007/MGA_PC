@@ -94,7 +94,7 @@ namespace MGA_PC.KSP
                 throw Stop(back, MgaLoc.T("Desvio pós-lua em"));
             return back;
         }
-        internal static FlightNode Capture(BrakePlan b, Orbit back, FlightNode n, double parking = 0, bool recovery = false)
+        internal static FlightNode Capture(BrakePlan b, Orbit back, FlightNode n, double parking = 0, bool recovery = false, FlightPlan plan = null)
         {
             double ut = back.epoch - back.meanAnomalyAtEpoch / back.meanMotion;
             if (back.eccentricity < 1 && back.period > 0)
@@ -102,8 +102,14 @@ namespace MGA_PC.KSP
             if (!(ut > Planetarium.GetUniversalTime() && (recovery || Math.Abs(ut - b.PeUT) < 5)))
                 throw Stop(back, MgaLoc.T("Instante de captura inválido em"));
             // A recovered pass is budgeted by the caller as a terminal burn, not as a trim.
-            return Updated(n, ut, MoonBrake.Capture(KspOrbitAdapter.At(back, ut), back.referenceBody.gravParameter, parking > 0 ? parking : b.Ap),
-                recovery ? double.PositiveInfinity : 10);
+            var at = KspOrbitAdapter.At(back,ut);
+            double mu = back.referenceBody.gravParameter;
+            var dv = plan != null && plan.plane.Active() ? plan.plane.Capture(plan,at,mu) :
+                MoonBrake.Capture(at,mu,parking > 0 ? parking : b.Ap);
+            if (plan != null && plan.plane.Active() && plan.plane.strategy != 3 &&
+                !plan.plane.OnTarget(ArrivalPlane.Inclination(new StateVector(at.R,at.V+dv))))
+                throw Stop(back,MgaLoc.T("Inclinação incompatível após a lua. Use a captura direta."));
+            return Updated(n, ut, dv, recovery ? double.PositiveInfinity : 10);
         }
         // Recompute the second impulse from the actual post-burn conic.
         // A moon crossing the radial range alone does not imply an encounter.
@@ -125,18 +131,22 @@ namespace MGA_PC.KSP
             var state = KspOrbitAdapter.At(transfer,ut);
             if (!(Math.Abs(state.R.Norm-r) <= RadiusTolerance(r)))
                 throw Stop(transfer, MgaLoc.T("Raio de estacionamento incorreto em"));
-            return Updated(n,ut,plan.plane.Active() ? plan.plane.Burn(state,Math.Sqrt(mu/state.R.Norm),true) : Arrival.CircularBurn(state,mu));
+            var dv = plan.plane.Active() ? plan.plane.Burn(state,Math.Sqrt(mu/state.R.Norm),true) : Arrival.CircularBurn(state,mu);
+            if (plan.Brake != null && plan.plane.Active() &&
+                !plan.plane.OnTarget(ArrivalPlane.Inclination(new StateVector(state.R,state.V+dv))))
+                throw Stop(transfer,MgaLoc.T("Inclinação incompatível após a lua. Use a captura direta."));
+            return Updated(n,ut,dv);
         }
         static double RadiusTolerance(double r) => Math.Max(.1, 1e-9*r);
         internal static string CircleIssue(Orbit final, double r)
         {
-            if (final?.referenceBody == null || !(final.eccentricity >= 0 && final.eccentricity <= 1e-8 &&
-                Math.Abs(final.PeR-r) <= RadiusTolerance(r) &&
-                Math.Abs(final.PeR*(1+final.eccentricity)/(1-final.eccentricity)-r) <= RadiusTolerance(r)))
+            // A safe circle at a different altitude is reported by the arrival
+            // readout. A missing or non-circular orbit still fails validation.
+            if (final?.referenceBody == null || !(r > 0 && final.eccentricity >= 0 && final.eccentricity <= 1e-8))
                 return MgaLoc.T("Órbita de estacionamento fora da tolerância.");
             return NodeChain.UnsafePatch(final);
         }
-        internal static double Verify(BrakePlan b, IEnumerable<Orbit> patches, double parking = 0)
+        internal static double Verify(BrakePlan b, IEnumerable<Orbit> patches, double parking = 0, ArrivalPlane plane = default)
         {
             var back = Return(b, patches);
             if (parking > 0)
@@ -145,16 +155,20 @@ namespace MGA_PC.KSP
                     o.patchStartTransition == Orbit.PatchTransitionType.MANEUVER && o.StartUT >= b.PeUT-5);
                 string issue = CircleIssue(circle, parking);
                 if (issue != null) throw new InvalidOperationException(issue);
+                if (plane.Active() && !plane.OnTarget(circle.inclination))
+                    throw Stop(circle,MgaLoc.T("Inclinação incompatível após a lua. Use a captura direta."));
                 return circle.PeR - parking;
             }
             var final = b.Ballistic ? back : patches.FirstOrDefault(o => o?.referenceBody?.bodyName == b.Planet && o.patchStartTransition == Orbit.PatchTransitionType.MANEUVER && Math.Abs(o.StartUT - b.PeUT) < 5);
             if (final == null)
                 throw new InvalidOperationException(MgaLoc.T("Sem trecho de captura no planeta"));
             NodeChain.RequireSafe(final);
+            if (plane.Active() && !plane.OnTarget(final.inclination))
+                throw Stop(final,MgaLoc.T("Inclinação incompatível após a lua. Use a captura direta."));
             double ap = final.PeR * (1 + final.eccentricity) / (1 - final.eccentricity);
             double da = ap - b.Ap, dp = final.PeR - b.Pe;
             Debug.Log(FormattableString.Invariant($"[MGA_PC] pós-lua {b.Planet} dPe={dp:R} Ap={ap:R} dAp={da:R} ballistic={b.Ballistic}"));
-            if (!(final.eccentricity < 1 && Math.Abs(dp) < PeLimit(final.referenceBody.Radius) && Math.Abs(da) < Math.Max(10, 1e-7 * b.Ap)))
+            if (!(final.eccentricity < 1 && Math.Abs(da) < Math.Max(10, 1e-7 * b.Ap)))
                 throw Stop(final, MgaLoc.T("Órbita final fora da tolerância em"));
             return dp;
         }

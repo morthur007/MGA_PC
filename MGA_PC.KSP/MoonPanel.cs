@@ -143,7 +143,7 @@ namespace MGA_PC.KSP
         string aimLabel;
         string circularLabel;
         string savingsLabel;
-        string appliedMode;
+        string appliedMode, inclinedTotals;
         void MoonPanel()
         {
             if (plan?.brakeOptions == null || plan.brakeOptions.Length == 0)
@@ -181,6 +181,12 @@ namespace MGA_PC.KSP
                     circularLabel = MgaLoc.T("Circularização") + " • " + TotalSpeed(Cost("Circularize")) + " m/s";
                 }
                 double gain = plan.ArrivalSaving(shown);
+                if (plan.plane.Active())
+                {
+                    double direct = active==null ? plan.departure.total : plan.departure.total+gain;
+                    inclinedTotals = MgaLoc.Format("Com inclinação • direta {0:F2} m/s • via {1} {2:F2} m/s",
+                        direct,shown.Moon,direct-gain);
+                }
                 savingsLabel=gain > 1 ? MgaLoc.T("Economia no objetivo • ") + TotalSpeed(gain) + " m/s" : MgaLoc.T("Sem economia relevante no objetivo.");
                 appliedMode=plan.CircleRadius > 0 ? MgaLoc.T("Transferência e circularização incluídas") : active == null ? MgaLoc.T("Aplicação direta • ") + (plan.captureApo > 0 ? MgaLoc.T("elipse solicitada") : MgaLoc.T("circular baixa")) : MgaLoc.T("O freio termina na elipse. A circularização fica para depois.");
             }
@@ -197,6 +203,14 @@ namespace MGA_PC.KSP
                     Link(option.Moon, () => SwitchBrake(option.Moon),active==option ? theme.Active : theme.Neutral);
                 }
                 EndHorizontal();
+            }
+            if (plan.plane.Active())
+            {
+                Label(inclinedTotals);
+                Label(altitudes);
+                GUILayout.Label(clearanceLabel,theme.Caption);
+                Tint(savingsLabel,plan.ArrivalSaving(shown)>1?Green:Amber);
+                return;
             }
             if(plan.parkingRadius>0){ Table(parkingColumns); Table(parkingValues); }
             Label(comparisonTitle);

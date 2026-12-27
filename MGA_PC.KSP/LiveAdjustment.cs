@@ -157,7 +157,7 @@ namespace MGA_PC.KSP
                     var target = FlightGlobals.Bodies.FirstOrDefault(b => b != null && b.bodyName == entry.body);
                     if (target == null)
                         throw new InvalidOperationException("Corpo indisponível " + entry.body);
-                    var liveEntry = solver.flightPlan.FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == entry.body &&
+                    var liveEntry = Current(solver.flightPlan).FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == entry.body &&
                         o.StartUT > exit.ut && o.StartUT < encounterUT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
                     double deadline = Math.Min(entry.ut, liveEntry?.StartUT ?? entry.ut);
                     Vec3d? Evaluate(double t)
@@ -170,12 +170,19 @@ namespace MGA_PC.KSP
                             ? LiveTarget.AimReturn(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, plan.encounters[leg-1].pe)
                             : plan.plane.Aim(plan, at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                     }
-                    if (CourseCorrection.Select(now, begin, deadline, TcmBudget, plan.plane.CorrectionFloor(leg,plan,Math.Max(minimum, MinBurnable)), Evaluate,
+                    double safety = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target,now));
+                    bool optional = TcmCheck.OptionalTrim("TCM",leg==plan.encounters.Length,prior.node!=null,liveEntry?.PeR,safety);
+                    bool aligned = optional && MatchesPlane(plan,leg,liveEntry) &&
+                        TcmCheck.IsOnTarget(liveEntry.PeR,plan.encounters[leg-1].pe,safety,target.Radius,out _,true);
+                    if (aligned) report.Add(MgaLoc.T("No alvo — nenhuma correção necessária."));
+                    else if (CourseCorrection.Select(now, begin, deadline, TcmBudget, optional ? 0 : Math.Max(minimum,MinBurnable), Evaluate,
                         out var tc, out var correction, out var reason, prior.node?.UT))
                     {
                         var coast = At(primary, tc);
                         var old = prior.node == null ? default : KspOrbitAdapter.FromWorld(prior.node.GetBurnVector(coast));
-                        if (NodeFrame.NeedsCorrection((correction - old).Norm, minimum))
+                        if (optional && (TcmCheck.SkipTrim(true,correction.Norm) || correction.Norm < MinBurnable))
+                            report.Add(MgaLoc.T("Ajuste de chegada abaixo do mínimo. Confira a órbita."));
+                        else if (NodeFrame.NeedsCorrection((correction - old).Norm, minimum))
                         {
                             if (!CourseCorrection.Allowed(Planetarium.GetUniversalTime(), tc, deadline))
                                 throw new InvalidOperationException("Janela TCM expirada");
@@ -213,14 +220,14 @@ namespace MGA_PC.KSP
                         {
                             var original = plan.nodes.Single(n => n.kind == "Capture");
                             var returned = LunarFlight.Return(brake, solver.flightPlan);
-                            var corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius);
+                            var corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius, plan: plan);
                             var oldCapture = entries.FirstOrDefault(e => e.step.kind == "Capture");
                             if (oldCapture.node != null && Math.Abs(oldCapture.node.UT - corrected.ut) >= .001)
                                 throw new InvalidOperationException("Captura mudou de horário. Remova o nó de captura e recalcule.");
                             Set("Capture", corrected.ut, returned, EjectionPlan.Read(corrected.burn), EjectionPlan.Read(original.burn));
                             entries.Single(e => e.step.kind == "Capture").step.closedLoopCorrectionDv = corrected.closedLoopCorrectionDv;
                         }
-                        if (plan.CircleRadius <= 0) LunarFlight.Verify(brake, solver.flightPlan);
+                        if (plan.CircleRadius <= 0) LunarFlight.Verify(brake, solver.flightPlan, plane: plan.plane);
                         break;
                     }
                     var nominal = plan.nodes.SingleOrDefault(n => (n.kind == "Capture" || n.kind == "Flyby") && Math.Abs(n.ut - encounterUT) < .001);
@@ -396,7 +403,7 @@ namespace MGA_PC.KSP
 
         // KSP can list the unmodified parking orbit as INITIAL -> FINAL
         // before the first maneuver root. Only bridge that specific boundary.
-        static IEnumerable<Orbit> Current(IEnumerable<Orbit> patches)
+        internal static IEnumerable<Orbit> Current(IEnumerable<Orbit> patches)
         {
             bool first = true;
             Orbit parking = null;
@@ -743,7 +750,7 @@ namespace MGA_PC.KSP
                         var dsm = plan.nodes.LastOrDefault(n => n.kind == "DSM" && n.ut > exit.ut && n.ut < entry.ut);
                         if (dsm != null)
                             begin = Math.Max(begin, dsm.ut + 1);
-                        var liveEntry = solver.flightPlan.FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == entry.body &&
+                        var liveEntry = Current(solver.flightPlan).FirstOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == entry.body &&
                             o.StartUT > exit.ut && o.StartUT < encounterUT && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
                         double deadline = Math.Min(entry.ut, liveEntry?.StartUT ?? entry.ut);
 
@@ -751,10 +758,10 @@ namespace MGA_PC.KSP
                         // keep any working TCM and proceed directly to downstream encounter health / rebuild.
                         double targetPe = plan.encounters[leg - 1].pe;
                         double safePe = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target, now));
-                        if (liveEntry != null && NodeChain.MatchesPlane(plan,entry.leg,liveEntry) && TcmCheck.IsOnTarget(liveEntry.PeR, targetPe, safePe, target.Radius, out double missM))
+                        if (liveEntry != null && NodeChain.MatchesPlane(plan,entry.leg,liveEntry) && TcmCheck.IsOnTarget(liveEntry.PeR, targetPe, safePe, target.Radius, out double missM, leg==plan.encounters.Length))
                         {
                             result.OnTarget = true;
-                            report.Add(FormattableString.Invariant($"on target {entry.body} (dPe={missM:F0} m, limit ±{TcmCheck.DeadbandMeters(target.Radius):F0} m, dtS={liveEntry.StartUT - entry.ut:F0}): no TCM needed, refitting downstream nodes"));
+                            report.Add(FormattableString.Invariant($"on target {entry.body} (dPe={missM:F0} m, limit ±{(leg==plan.encounters.Length ? TcmCheck.ArrivalTolerance(targetPe-target.Radius) : TcmCheck.DeadbandMeters(target.Radius)):F0} m, dtS={liveEntry.StartUT - entry.ut:F0}): no TCM needed, refitting downstream nodes"));
                             Debug.Log(FormattableString.Invariant($"[MGA_PC] reconcile on_target body={entry.body} actualPe={liveEntry.PeR:F1} targetPe={targetPe:F1} missM={missM:F1} dtS={liveEntry.StartUT - entry.ut:F3}"));
                         }
                         else
@@ -766,9 +773,11 @@ namespace MGA_PC.KSP
                                 .ToArray();
                             RemoveLegTcms(exit.ut, entry.ut);
 
-                            double minDv = plan.plane.CorrectionFloor(leg,plan,Math.Max(minimum, MinBurnable));
+                            bool optional = TcmCheck.OptionalTrim("TCM",leg==plan.encounters.Length,savedTcms.Length>0,liveEntry?.PeR,safePe);
+                            double minDv = Math.Max(minimum,MinBurnable);
                             bool avoidExitBoundary = stage != null && stage.Stage == FlightStage.EscapingOrigin;
                             var targetSnapCheck = KspBodySnapshot.Capture(target, now);
+                            bool turn = optional && !MatchesPlane(plan,leg,liveEntry);
                             Vec3d? Evaluate(double t)
                             {
                                 var coast = At(primary, t);
@@ -780,6 +789,8 @@ namespace MGA_PC.KSP
                                 // Reject candidates that do not actually produce a safe finite encounter Pe.
                                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, stateAt, dv, t, encounterUT);
                                 if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
+                                    return null;
+                                if (optional && !TcmCheck.ImprovesArrival(liveEntry.PeR,predPe.Value,targetPe,target.Radius,turn))
                                     return null;
                                 return dv;
                             }
@@ -796,8 +807,14 @@ namespace MGA_PC.KSP
                                     return peVal.HasValue ? peVal.Value : double.NaN;
                                 });
                             }
-                            if (CourseCorrection.SelectBest(now, begin, deadline, tcmBudget, minDv, Evaluate, EvalSens,
-                                out var tc, out var correction, out var chosenSens, out bool belowMin, out var reason, avoidExitBoundary))
+                            bool foundTrim = CourseCorrection.SelectBest(now, begin, deadline, tcmBudget, optional ? 0 : minDv, Evaluate, EvalSens,
+                                out var tc, out var correction, out var chosenSens, out bool belowMin, out var reason, avoidExitBoundary);
+                            if (optional && (belowMin || foundTrim && (TcmCheck.SkipTrim(true,correction.Norm) || correction.Norm < minDv)))
+                            {
+                                result.Warning = MgaLoc.T("Ajuste de chegada abaixo do mínimo. Confira a órbita.");
+                                report.Add(result.Warning);
+                            }
+                            else if (foundTrim)
                             {
                                 var coast = At(primary, tc);
                                 if (coast != null)
@@ -816,7 +833,7 @@ namespace MGA_PC.KSP
                                     }
                                 }
                             }
-                            else if (belowMin && plan.resonantPair == 0 && !plan.plane.Applies(leg,plan))
+                            else if (belowMin && savedTcms.Length==0 && liveEntry!=null && liveEntry.PeR>=safePe && plan.resonantPair == 0 && !plan.plane.Applies(leg,plan))
                             {
                                 // Sub-floor correction (< floorTcm): treat as on-target, no TCM needed,
                                 // and still proceed to verify/rebuild downstream nodes.
@@ -920,13 +937,13 @@ namespace MGA_PC.KSP
                                 try
                                 {
                                     returned = LunarFlight.Return(brake, solver.flightPlan);
-                                    corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius);
+                                    corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius, plan: plan);
                                 }
                                 catch (InvalidOperationException strict)
                                 {
                                     // Still refuses an unsafe moon pass or return.
                                     returned = LunarFlight.Return(brake, solver.flightPlan, true);
-                                    corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius, true);
+                                    corrected = LunarFlight.Capture(brake, returned, original, plan.CircleRadius, true, plan);
                                     result.Warning = "lunar pass off nominal, capture refitted to the real return; verify before burning: " + strict.Message;
                                     report.Add(result.Warning);
                                     Debug.LogWarning("[MGA_PC] reconcile " + result.Warning);

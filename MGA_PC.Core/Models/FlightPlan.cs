@@ -31,14 +31,37 @@ namespace MGA_PC
         public Search.BrakePlan Brake => captureMode == Search.CaptureAssistMode.SingleMoon ?
             brakeOptions?.FirstOrDefault(x => x != null && x.Moon == selectedMoon) : null;
         // A mode switch never mutates the already tracked flight plan.
-        public FlightPlan Choose(string moon)
+        public FlightNode[] directNodes;
+        public ArrivalPlane directPlane;
+
+        public FlightPlan Choose(string moon, ArrivalPlane locked = default)
         {
+            var copy = (FlightPlan)MemberwiseClone();
             if (plane.Active())
             {
-                if (!string.IsNullOrEmpty(moon)) throw new InvalidOperationException("Arrival plane requires direct approach");
-                return this;
+                if (Brake != null)
+                {
+                    copy.nodes = directNodes;
+                    copy.plane = directPlane;
+                    copy.directNodes = null;
+                    copy.directPlane = default;
+                    copy.selectedMoon = null;
+                    copy.captureMode = Search.CaptureAssistMode.Disabled;
+                    copy.departure = departure.Copy();
+                    copy.departure.total = copy.nodes.Sum(n => EjectionPlan.Read(n.burn).Norm);
+                    return copy.Choose(moon,locked);
+                }
+                if (string.IsNullOrEmpty(moon)) return this;
+                // The direct approach TCM would miss the planned lunar corridor.
+                copy.plane = default;
+                copy.nodes = nodes.Where(n => n.kind != "TCM" || n.ut <= boundaries[boundaries.Length-2].ut).ToArray();
+                var via = copy.Choose(moon);
+                via.directNodes = nodes;
+                via.directPlane = plane;
+                if (!ArrivalPlane.Configure(via,0,plane.requested,locked))
+                    throw new InvalidOperationException("Incompatible lunar plane");
+                return via;
             }
-            var copy = (FlightPlan)MemberwiseClone();
             copy.directCapture = directCapture?.Length == 1 ? directCapture : new[] { nodes.Single(n => n.kind == "Capture") };
             copy.captureMode = string.IsNullOrEmpty(moon) ? Search.CaptureAssistMode.Disabled : Search.CaptureAssistMode.SingleMoon;
             copy.selectedMoon = moon;
@@ -103,7 +126,9 @@ namespace MGA_PC
         }
         public double ParkingCost(Search.BrakePlan via = null) => parkingRadius <= 0 ? 0 :
             Search.Arrival.ViaPe(arrivalMu, via?.Pe ?? encounters.Last().pe, via?.Ap ?? captureApo, parkingRadius);
-        public double ArrivalSaving(Search.BrakePlan via) => captureApo <= 0 ? via.CircularSaving :
+        public double ArrivalSaving(Search.BrakePlan via) => plane.Active() ?
+            Choose(null).departure.total - (Brake == via ? departure.total : Choose(via.Moon).departure.total) :
+            captureApo <= 0 ? via.CircularSaving :
             EjectionPlan.Read((directCapture?.FirstOrDefault() ?? nodes.Last(n => n.kind == "Capture")).burn).Norm
             + ParkingCost() - via.MoonAssistedEllipticalCaptureDv - ParkingCost(via);
         public Search.SecondaryMoonEncounter[] secondaryMoonEncounters;

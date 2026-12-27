@@ -88,6 +88,25 @@ namespace MGA_PC.KSP
             if (!invalidBudget) budget = seconds;
         }
 
+        string arrivalReadout;
+        bool arrivalMiss;
+        void ReadAltitude(FlightPlan p)
+        {
+            var e = p.encounters.Last();
+            var brake = p.Brake;
+            double goal = p.CircleRadius > 0 ? p.CircleRadius : brake?.Pe ?? e.pe;
+            double since = brake?.MoonPeUT ?? p.boundaries[p.boundaries.Length-2].ut;
+            var orbit = NodeChain.Current(layoutShip.patchedConicSolver.flightPlan)
+                .LastOrDefault(o=>o.referenceBody?.bodyName==e.body && o.StartUT>since &&
+                    (p.CircleRadius<=0 || o.StartUT >= (brake?.PeUT ?? p.departure.epochs.Last())-5));
+            if (orbit == null) return;
+            double altitude = goal-orbit.referenceBody.Radius, delta = orbit.PeR-goal;
+            arrivalMiss = !(Math.Abs(delta)<=TcmCheck.ArrivalTolerance(altitude));
+            arrivalReadout = MgaLoc.Format("Altitude de Pe • desejada {0:F3} km • obtida {1:F3} km • desvio {2:F3} km",
+                altitude/1000,(altitude+delta)/1000,delta/1000);
+            if (arrivalMiss) arrivalReadout += MgaLoc.T(" • Fora da tolerância. Confira a órbita.");
+        }
+
         void ReadFlight(double now)
         {
             timeline = Array.Empty<string>();
@@ -96,8 +115,10 @@ namespace MGA_PC.KSP
             countdown = "";
             burnHint = "";
             canAdjust = Flow.ShowFlight(review) && layoutAvailable && plan != null && (nodes.Active(plan) || plan.departure?.sequence?.Length >= 2) && plan.boundaries?.Length > 0;
+            arrivalReadout = null;
             if (!layoutAvailable)
                 return;
+            if (canAdjust && plan.encounters?.Length>0 && plan.boundaries.Length>=2 && layoutShip.patchedConicSolver!=null) ReadAltitude(plan);
             var list = layoutShip.patchedConicSolver.maneuverNodes?.Where(n=>!nodes.IsProbe(n)).ToList();
             if (list == null)
                 return;
@@ -275,7 +296,7 @@ namespace MGA_PC.KSP
                 notice = n + (n == 1 ? MgaLoc.T(" nó aplicado") : MgaLoc.T(" nós aplicados")) + (full ? FinalError(p) : "");
                 if (full && p.Brake != null)
                 {
-                    try { moonError = LunarFlight.Verify(p.Brake, solver.flightPlan, p.CircleRadius); }
+                    try { moonError = LunarFlight.Verify(p.Brake, solver.flightPlan, p.CircleRadius, p.plane); }
                     catch (Exception ex) { MoonFailure(ex.Message); return; }
                     notice = n + MgaLoc.T(" nós aplicados • Freio ") + p.selectedMoon + MgaLoc.T(" • erro de Pe ") + Human.Error(moonError);
                     Ux("ui_apply_moon_ok", "moon=" + p.selectedMoon);
@@ -301,6 +322,7 @@ namespace MGA_PC.KSP
             }
             if (!canAdjust)
                 return;
+            if (arrivalReadout != null) Tint(arrivalReadout,arrivalMiss ? Amber : Plain);
             if (stageLabel.Length > 0)
                 Tint(stageLabel, currentStage != null && currentStage.NeedsReplan ? Red : currentStage != null && currentStage.ResidualOrEditedNodes ? Amber : Plain);
             if (plan != null && plan.plane.Active() && Ship?.orbit?.referenceBody?.bodyName == plan.departure.sequence.Last()
@@ -464,10 +486,10 @@ namespace MGA_PC.KSP
             var solver = Ship.patchedConicSolver;
             double encounter = plan.departure.epochs[entry.leg];
             var target = bodies.Single(b => b.bodyName == entry.body);
-            var live = solver.flightPlan.FirstOrDefault(o => o?.referenceBody == target && o.StartUT > exit.ut && o.StartUT < encounter && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
+            var live = NodeChain.Current(solver.flightPlan).FirstOrDefault(o => o?.referenceBody == target && o.StartUT > exit.ut && o.StartUT < encounter && o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER);
             double targetPe = plan.encounters[entry.leg - 1].pe;
             double safePe = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target, now));
-            if (live != null && NodeChain.MatchesPlane(plan,entry.leg,live) && TcmCheck.IsOnTarget(live.PeR, targetPe, safePe, target.Radius, out double missM))
+            if (live != null && NodeChain.MatchesPlane(plan,entry.leg,live) && TcmCheck.IsOnTarget(live.PeR, targetPe, safePe, target.Radius, out double missM,entry.leg==plan.encounters.Length))
             {
                 quote = MgaLoc.T("No alvo — nenhuma correção necessária.") + " " + entry.body + " ΔPe=" + Human.Error(missM);
                 Debug.Log(FormattableString.Invariant($"[MGA_PC] tcm_preview on_target body={entry.body} actualPe={live.PeR:F1} targetPe={targetPe:F1} missM={missM:F1}"));
@@ -478,7 +500,9 @@ namespace MGA_PC.KSP
             double end = Math.Min(entry.ut, live?.StartUT ?? entry.ut);
             var dsm = plan.nodes.LastOrDefault(n => n.kind == "DSM" && n.ut > exit.ut && n.ut < entry.ut);
             double begin = Math.Max(exit.ut, dsm == null ? exit.ut : dsm.ut + 1);
-            double min = plan.plane.CorrectionFloor(entry.leg,plan,Math.Max(Minimum(), Num(floorTcm))), limit = Num(maxTcm), cheapest = double.PositiveInfinity;
+            bool existing = nodes.Schedule?.Any(n=>n.kind=="TCM" && n.ut>exit.ut && n.ut<entry.ut)==true;
+            bool optional = TcmCheck.OptionalTrim("TCM",entry.leg==plan.encounters.Length,existing,live?.PeR,safePe);
+            double min = Math.Max(Minimum(), Num(floorTcm)), limit = Num(maxTcm), cheapest = double.PositiveInfinity;
             bool avoidExitBoundary = stage != null && stage.Stage == FlightStage.EscapingOrigin;
             StateVector last = default;
             double chosenUT = 0;
@@ -506,6 +530,8 @@ namespace MGA_PC.KSP
                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, last, dv, ut, encounter);
                 if (!predPe.HasValue || !MathCompat.IsFinite(predPe.Value) || predPe.Value < safePe)
                     return null;
+                if (optional && !TcmCheck.ImprovesArrival(live.PeR,predPe.Value,targetPe,target.Radius,!NodeChain.MatchesPlane(plan,entry.leg,live)))
+                    return null;
                 if (dv.Norm >= min)
                     cheapest = Math.Min(cheapest, dv.Norm);
                 return dv;
@@ -520,11 +546,18 @@ namespace MGA_PC.KSP
                     return p.HasValue ? p.Value : double.NaN;
                 });
             }
-            bool ok = CourseCorrection.SelectBest(now, begin, end, limit, min, Evaluate, EvalSens, out var t, out var delta, out double sens, out bool belowMin, out var why, avoidExitBoundary);
+            bool ok = CourseCorrection.SelectBest(now, begin, end, limit, optional ? 0 : min, Evaluate, EvalSens, out var t, out var delta, out double sens, out bool belowMin, out var why, avoidExitBoundary);
             quotedBudget = maxTcm;
+            if (optional && (belowMin || ok && (TcmCheck.SkipTrim(true,delta.Norm) || delta.Norm < min)))
+            {
+                quote = MgaLoc.T("Ajuste de chegada abaixo do mínimo. Confira a órbita.");
+                confirmAdjustment = plan;
+                quoteUntil = now + 120;
+                return;
+            }
             if (!ok && belowMin)
             {
-                if (plan.resonantPair > 0 || plan.plane.Applies(entry.leg,plan))
+                if (live==null || !(live.PeR>=safePe) || plan.resonantPair > 0 || plan.plane.Applies(entry.leg,plan))
                 {
                     quote = live != null && !(live.PeR >= safePe)
                         ? MgaLoc.Format("Periastro inseguro no encontro {0} com {1}. Não execute a próxima queima. Revise a TCM.",entry.leg,entry.body)

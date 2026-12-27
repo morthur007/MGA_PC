@@ -106,7 +106,7 @@ namespace MGA_PC.KSP
 
         internal void Polish(CancellationToken token, int first = 0)
         {
-            if (Inclination >= 0 || !PreviewMoon || !Capture || Tree == null || !Vessel.HasValue)
+            if (!PreviewMoon || !Capture || Tree == null || !Vessel.HasValue)
                 return;
             var children = Tree.Children(To.Name);
             if (!children.Any(LunarPolicy.Massive))
@@ -131,6 +131,16 @@ namespace MGA_PC.KSP
                 MoonBrake.Solve(p, To, children, Margin, token, report: choices.Add, autoMargin: AutoMargin);
                 if (choices.Count == 0)
                     row.BrakeDiagnostic = MgaLoc.T("Sem corredor lunar seguro e viável. Use a captura direta.");
+                if (p.plane.Active() && choices.Count > 0)
+                {
+                    p.brakeOptions = choices.ToArray();
+                    int removed = choices.RemoveAll(x => {
+                        try { p.Choose(x.Moon); return false; }
+                        catch (InvalidOperationException) { return true; }
+                    });
+                    if (removed > 0)
+                        row.BrakeDiagnostic = MgaLoc.Format("{0} opção(ões) de freio incompatível(is) com a inclinação após a lua. Captura direta disponível.",removed);
+                }
                 p.brakeOptions = choices.OrderByDescending(x => p.ArrivalSaving(x)).ToArray();
                 var best = p.brakeOptions.FirstOrDefault();
                 if (best != null && p.ArrivalSaving(best) > 1)
@@ -223,7 +233,7 @@ namespace MGA_PC.KSP
                 int remaining = Milliseconds - (int)Math.Ceiling(SearchPerf.Ms(SearchPerf.Now - started));
                 // Keep time for the new routes' lunar solves. Never interrupt a
                 // selected brake or take time away from the original search.
-                if (Inclination < 0 && PreviewMoon && Capture && Vessel.HasValue && Tree != null && Tree.Children(To.Name).Any(LunarPolicy.Massive))
+                if (PreviewMoon && Capture && Vessel.HasValue && Tree != null && Tree.Children(To.Name).Any(LunarPolicy.Massive))
                     remaining -= Math.Min(Math.Max(0, remaining / 4), Math.Max(500, (int)Math.Ceiling(SearchPerf.Ms(Perf.Moon))));
                 foreach (var hit in Returns.Run(From, To, Via, Legs, Workers, remaining, token,
                     (order, ms) => RouteSearcher.Run(From, To, Via, Catalog, Height, maxLegs: Legs,
