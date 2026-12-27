@@ -21,7 +21,7 @@ namespace MGA_PC.KSP
         // Meaning only: Tint maps these to the OK, warning and error styles.
         static readonly Color Plain=Color.white, Green=Color.green, Amber=Color.yellow, Red=Color.red;
         bool quoteVisible, confirmVisible, compactLayout;
-        bool minimized, advanced, wide, clean, pick, chooseWindow, customVia, previewMoon = true, review, focusBest, searched, failure, adjusting, full;
+        bool minimized, advanced, wide, clean, pick, chooseWindow, customVia, previewMoon = true, review, focusBest, searched, failure;
         int sort, liveCount, shown;
         float openedAt, searchAt = -1;
         // Heights measured on Repaint and applied on the next Layout.
@@ -30,7 +30,6 @@ namespace MGA_PC.KSP
         string[] destinationNames = Array.Empty<string>();
         CelestialBody[] family = Array.Empty<CelestialBody>(), destinations = Array.Empty<CelestialBody>();
         CelestialBody origin;
-        FlightPlan asked;
         PlanningJob pendingJob;
         Card[] cards, ranked;
         Card Current => cards != null && selected >= 0 && selected < cards.Length ? cards[selected] : null;
@@ -47,8 +46,7 @@ namespace MGA_PC.KSP
         void ResetActions()
         {
             confirmAdjustment = null;
-            replacePlan = null;
-            replacing = null;
+            apply.CancelConfirmation();
             quote = "";
             needed = 0;
             clear = false;
@@ -76,7 +74,6 @@ namespace MGA_PC.KSP
             history.Clear();
             notice = refit = moonBlock = block = warning = progress = "";
             searchAt = -1;
-            asked = null;
             pendingJob = null;
             displayedRate = -1;
             displayedPacked = false;

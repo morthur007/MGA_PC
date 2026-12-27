@@ -36,6 +36,7 @@ namespace MGA_PC.KSP
             }
             catch
             {
+                source = original;
                 components[0] = old;
                 scheduled[0] = previous;
                 prefixFloor = floor;
@@ -44,15 +45,6 @@ namespace MGA_PC.KSP
                 ship.patchedConicSolver.UpdateFlightPlan();
                 throw;
             }
-            finally { source = original; }
-            original.brakeOptions = revised.brakeOptions;
-            original.directCapture = revised.directCapture;
-            original.departure = d;
-            original.nodes = revised.nodes;
-            original.boundaries = revised.boundaries;
-            original.encounters = revised.encounters;
-            original.gateCResidual = revised.gateCResidual;
-            original.iterations = revised.iterations;
         }
     }
 }

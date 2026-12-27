@@ -157,11 +157,13 @@ public partial class Cases
             }
             invalidate=true;
             Assert.Throws<InvalidOperationException>(()=>Run());
+            That(chain.Active(p),Is.True);
             Near((handles[0].DeltaV-initial).magnitude,0);
             That(solver.maneuverNodes,Is.EqualTo(handles));
             Near((flyby.DeltaV-signature).magnitude,0);
             invalidate=false;
             Run();
+            That(chain.Active(spent ? p : revised),Is.True);
             That(chain.Status,Does.Contain("Flyby"));
             That(solver.maneuverNodes,Is.EqualTo(handles));
             That(chain.Schedule.Length,Is.EqualTo(spent?3:4));

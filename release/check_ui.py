@@ -19,7 +19,7 @@ diagnostics = {
     ),
 }
 seen = set()
-for file in 'FlightView FlightHarness Presentation PlanningJob Workbench FlightSession MoonPanel FlightMemory Feedback LunarFlight NodeChain LiveAdjustment'.split():
+for file in 'FlightView FlightHarness Presentation PlanningJob Workbench FlightSession ApplySession MoonPanel FlightMemory Feedback LunarFlight NodeChain LiveAdjustment'.split():
     for n, line in enumerate((src/(file+'.cs')).read_text(encoding='utf-8').splitlines(),1):
         for key in pattern.findall(line):
             assert key in pairs and pairs[key].strip(), (file,n,key)
