@@ -386,15 +386,25 @@ namespace MGA_PC.KSP
             Debug.Log(FormattableString.Invariant($"[MGA_PC] frame_align restored angleDeg={angle * 180 / Math.PI:F4}"));
         }
 
-        // A flight plan ends at its first FINAL patch; anything listed after it
-        // belongs to an earlier solve and must not be read as a current encounter.
+        // KSP can list the unmodified parking orbit as INITIAL -> FINAL
+        // before the first maneuver root. Only bridge that specific boundary.
         static IEnumerable<Orbit> Current(IEnumerable<Orbit> patches)
         {
+            bool first = true;
+            Orbit parking = null;
             foreach (var o in patches)
             {
                 if (o == null) continue;
+                if (parking != null && (o.patchStartTransition != Orbit.PatchTransitionType.MANEUVER ||
+                    o.referenceBody != parking.referenceBody || o.StartUT < parking.StartUT)) yield break;
                 yield return o;
-                if (o.patchEndTransition == Orbit.PatchTransitionType.FINAL) yield break;
+                parking = null;
+                if (o.patchEndTransition == Orbit.PatchTransitionType.FINAL)
+                {
+                    if (!first || o.patchStartTransition != Orbit.PatchTransitionType.INITIAL) yield break;
+                    parking = o;
+                }
+                first = false;
             }
         }
 

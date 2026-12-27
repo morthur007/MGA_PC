@@ -7,6 +7,29 @@ using NUnit.Framework;
 namespace MGA_PC;
 public partial class Cases
 {
+    [Test]
+    public void InitialFinalBeforeEjectionDoesNotHideEve()
+    {
+        var bodies=StockCatalog();
+        var kerbin=new Body(bodies.Single(b=>b.Name=="Kerbin"));
+        var eve=new Body(bodies.Single(b=>b.Name=="Eve"));
+        var plan=new FlightPlan {
+            departure=new EjectionPlan { parent="Sun",epochs=new[]{12507963d,16815970d} },
+            boundaries=new[]{new Boundary {leg=1,side="exit",ut=12589833}},
+            encounters=new[]{new Encounter {body="Eve",ut=16771489}}
+        };
+        var initial=new Orbit(kerbin,2418,5231,885620,default) {
+            patchStartTransition=KSP.Orbit.PatchTransitionType.INITIAL,
+            patchEndTransition=KSP.Orbit.PatchTransitionType.FINAL };
+        var escape=new Orbit(kerbin,12507963,12589833,890172,default,true);
+        var pass=new Orbit(eve,16771489,16860451,1335630,default);
+        That(NodeChain.CheckReturns(plan,new[]{initial,escape,pass},1,out var arrival),Is.Null);
+        That(arrival,Is.SameAs(pass));
+        var terminal=escape with {patchEndTransition=KSP.Orbit.PatchTransitionType.FINAL};
+        That(NodeChain.CheckReturns(plan,new[]{initial,terminal,pass},1,out _),Is.Not.Null);
+        That(NodeChain.CheckReturns(plan,new[]{initial,pass},1,out _),Is.Not.Null);
+    }
+
     [TestCase("Moho"), TestCase("Jool"), NonParallelizable]
     public void OrderedResonance(string destination)
     {

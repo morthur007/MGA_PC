@@ -104,9 +104,9 @@ namespace MGA_PC.KSP
         }
         public enum PatchTransitionType
         {
-            FINAL, MANEUVER, ENCOUNTER
+            FINAL, MANEUVER, ENCOUNTER, INITIAL
         }
-        public PatchTransitionType patchStartTransition => post ? PatchTransitionType.MANEUVER : PatchTransitionType.ENCOUNTER;
+        public PatchTransitionType patchStartTransition { get; init; } = post ? PatchTransitionType.MANEUVER : PatchTransitionType.ENCOUNTER;
         public PatchTransitionType patchEndTransition { get; init; } = PatchTransitionType.ENCOUNTER;
         public double eccentricity { get; init; } = 1.2;
         public double epoch => EndUT; public double meanAnomalyAtEpoch => 0; public double meanMotion => 1; public double period { get; init; } = 1000;
