@@ -172,12 +172,21 @@ namespace MGA_PC.KSP
         {
             if (!duringFlight && owned.Count>0) { VerifyOwned(); RememberGeneration(); }
         }
+        void CheckProbeEncounters(ProbeMark probe)
+        {
+            // A single solver rebuild can expose several SOIs, even if the
+            // intended target is still missing. Check actual entries in order.
+            foreach (var patch in Current(ship.patchedConicSolver.flightPlan))
+                if (patch.StartUT > probe.ut && patch.patchStartTransition == Orbit.PatchTransitionType.ENCOUNTER)
+                    RequireSafe(patch);
+        }
         void ProbeStep(double now)
         {
             if (testingRemoval!=null)
             {
                 if (++settle<5 && Clock<deadline) return;
                 var old=testingRemoval;
+                CheckProbeEncounters(old);
                 if (!probes.Contains(old) && old.ut>now+10 && beforeRemoval.Any(mark=>Visible(mark)==null))
                 {
                     Place(old);
@@ -201,6 +210,7 @@ namespace MGA_PC.KSP
             {
                 if (++settle<5) return;
                 TraceProbe("settled",pending);
+                CheckProbeEncounters(pending);
                 var seen=Visible(pending);
                 if (seen!=null)
                 {

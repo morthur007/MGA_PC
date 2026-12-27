@@ -39,6 +39,7 @@ public partial class Cases
     [TestCase("cancel")]
     [TestCase("never")]
     [TestCase("unsafe")]
+    [TestCase("unsafeSecond")]
     [TestCase("expire")]
     [TestCase("edited")]
     [TestCase("reload")]
@@ -77,6 +78,8 @@ public partial class Cases
                     n.patch=solar;
                     attempts.Add(n.UT);
                     if (scenario!="never" && n.UT<1000) solver.flightPlan.Add(pass);
+                    if (scenario=="unsafeSecond")
+                        solver.flightPlan.Add(new Orbit(new Body(catalog.Single(b=>b.Name=="Eve")),1300,1400,690000,default));
                 }
             };
             solver.UpdateFlightPlan();
@@ -93,8 +96,9 @@ public partial class Cases
                 System.Reflection.BindingFlags.NonPublic).SetValue(chain, -1d);
             for(int i=0;i<40;i++) chain.Tick();
             That(solver.maneuverNodes.Contains(manual),Is.True);
-            if (scenario is "never" or "unsafe" or "cancel" or "timeout")
+            if (scenario is "never" or "unsafe" or "unsafeSecond" or "cancel" or "timeout")
             {
+                if (scenario=="unsafeSecond") That(chain.Incomplete,Does.Contain("Eve"));
                 That(chain.Incomplete,Does.Contain("Kerbin"));
                 That(chain.Busy,Is.False);
                 That(attempts.Count,Is.EqualTo(scenario=="never"?5:1));
