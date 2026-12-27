@@ -11,7 +11,7 @@ namespace MGA_PC.KSP
         internal static readonly Dictionary<string,string> Pairs=new Dictionary<string,string>(StringComparer.Ordinal)
         {
             {"Sequência exata de flybys","Exact flyby sequence"},
-            {"Tempo esgotado: {0}/{1} sequências ressonantes avaliadas. Aumente o tempo de busca.","Time limit reached: {0}/{1} resonant sequences evaluated. Increase search time."},
+            {"Busca parcial de ressonâncias: {0}/{1} sequências examinadas, {2} concluídas. Aumente o tempo de busca.","Partial resonance search: {0}/{1} sequences examined, {2} completed. Increase search time."},
             {"{0}: limite da SOI. Altitude efetiva: {1}.","{0}: SOI limit. Effective altitude: {1}."},
             {"{0}: altitude efetiva {1}, muito acima da automática ({2}).","{0}: effective altitude {1}, well above automatic ({2})."},
             {"Retorno balístico {0}:1 • {1} encontros","Ballistic return {0}:1 • {1} encounters"},

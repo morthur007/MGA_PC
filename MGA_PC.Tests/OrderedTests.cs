@@ -184,4 +184,41 @@ public partial class Cases
         Assert.Throws<OperationCanceledException>(() =>
             queue.Run(from, to, via, 4, 2, 10000, new CancellationToken(true), Visit));
     }
+
+    [TestCase(1)]
+    [TestCase(8)]
+    public void ReturnBlocksFinishPromisingSequencesBeforeMovingOn(int workers)
+    {
+        var catalog = StockCatalog();
+        var origin = catalog.Single(b => b.Name == "Kerbin");
+        var target = catalog.Single(b => b.Name == "Jool");
+        var via = catalog.Where(b => b != target).ToArray();
+        string Key(BodySnapshot[] path) => string.Join("/", path.Select(b => b.Name));
+        var paths = ReturnQueue.Sequences(origin, target, via, 5)
+            .OrderBy(ReturnQueue.Priority).Select(Key).ToArray();
+        That(paths.Length, Is.EqualTo(430));
+        That(paths.Take(16), Does.Contain("Kerbin/Eve/Kerbin/Kerbin/Jool"));
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        SearchReport Visit(OrderedSearch order, int remaining)
+        {
+            int i = Array.IndexOf(paths, Key(order.Sequence));
+            seen.Enqueue(i);
+            var report = new SearchReport();
+            int seed = order.QueuedSeed.Value;
+            // Simulate a deadline during the last refinement of the first winner.
+            order.Completed = i != 0 || seed != OrderedSearch.Seed(31 % workers, 31 / workers);
+            if (i == 0 && seed == 42)
+                report.Ranked.Add(new RouteHit(order.Sequence, new Trajectory(order.Sequence.Length),
+                    0, seed, Array.Empty<double>()));
+            return report;
+        }
+        var queue = new ReturnQueue();
+        var winner = queue.Run(origin, target, via, 5, workers, 10000, default, Visit).Single();
+        That(winner.Seed, Is.EqualTo(42));
+        That(queue.Checked, Is.EqualTo(paths.Length));
+        That(queue.Completed, Is.EqualTo(paths.Length - 1));
+        That(seen.Select(i => i / 16).ToArray(), Is.Ordered);
+        That(seen.Count(i => i == 0), Is.EqualTo(32));
+        That(seen.Count, Is.EqualTo(paths.Length * 4 + 28));
+    }
 }

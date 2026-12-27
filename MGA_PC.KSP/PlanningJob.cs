@@ -37,7 +37,7 @@ namespace MGA_PC.KSP
         internal int Workers = Math.Max(1,Math.Min(8,Environment.ProcessorCount-1));
         internal SearchPerf Perf = new SearchPerf();
         internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count) + OrderMetrics +
-            (Returns == null ? "" : $" returns={Returns.Checked}/{Returns.Total} added={Returns.Added} availableMs={Returns.AvailableMs}");
+            (Returns == null ? "" : $" returns={Returns.Checked}/{Returns.Total} completed={Returns.Completed} added={Returns.Added} availableMs={Returns.AvailableMs}");
         internal string SetOrder(IList<string> names, bool automatic)
         {
             Ordered = null;

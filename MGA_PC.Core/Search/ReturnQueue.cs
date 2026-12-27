@@ -12,6 +12,7 @@ namespace MGA_PC.Search
     {
         public int Total { get; private set; }
         public int Checked { get; private set; }
+        public int Completed { get; private set; }
         public int Added { get; private set; }
         public int AvailableMs { get; private set; }
 
@@ -42,6 +43,26 @@ namespace MGA_PC.Search
                 foreach (var sequence in Expand(count)) yield return sequence;
         }
 
+        // Circular transfer speeds are a scheduling heuristic only. Never
+        // require a successful conventional route or use this as a DV bound.
+        internal static double Priority(BodySnapshot[] path)
+        {
+            double Speed(BodySnapshot a, BodySnapshot b) =>
+                Math.Sqrt(a.CentralMu / a.Axis) * Math.Abs(Math.Sqrt(2 * b.Axis / (a.Axis + b.Axis)) - 1);
+
+            double cost = Speed(path[0], path[1]) + .4 * Speed(path.Last(), path[path.Length - 2]);
+            for (int i = 1; i < path.Length - 1; i++)
+            {
+                var body = path[i];
+                double incoming = Speed(body, path[i - 1]), outgoing = Speed(body, path[i + 1]);
+                double escape = Math.Sqrt(2 * body.Mu / body.Safe);
+                // Empirical weights from the four-flyby Stock benchmark (m/s).
+                cost += .25 * (incoming + outgoing) + Math.Max(0, Math.Abs(incoming - outgoing) - .4 * escape)
+                    + 500000 / escape;
+            }
+            return cost;
+        }
+
         public IEnumerable<RouteHit> Run(BodySnapshot from, BodySnapshot to, BodySnapshot[] via, int legs,
             int workers, int milliseconds, CancellationToken token,
             Func<OrderedSearch, int, SearchReport> search)
@@ -49,49 +70,60 @@ namespace MGA_PC.Search
             var clock = System.Diagnostics.Stopwatch.StartNew();
             AvailableMs = Math.Max(0, milliseconds);
             token.ThrowIfCancellationRequested();
-            var paths = Sequences(from, to, via, legs).Select(path =>
+            var paths = Sequences(from, to, via, legs).OrderBy(path =>
             {
                 token.ThrowIfCancellationRequested();
-                return path;
+                return Priority(path);
             }).ToArray();
             Total = paths.Length;
             var best = new RouteHit[Total];
-            var done = new int[Total];
+            var checkedRatios = new int[Total];
+            var finished = new int[Total];
             var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = workers };
             // Visit both ratios before allocating additional populations. Logical
             // worker and round numbers follow the same stream as custom search.
             // Give each sequence two attempts per ratio, then revisit viable paths.
             // Snapshot between passes so scheduling cannot change eligibility.
             const int attempts = 32;
-            for (int pass = 0; pass < attempts / 2 && clock.ElapsedMilliseconds < milliseconds; pass++)
+            const int blockSize = 16;
+            for (int offset = 0; offset < Total && clock.ElapsedMilliseconds < milliseconds; offset += blockSize)
             {
-                var active = Enumerable.Range(0, Total)
-                    .Where(i => pass < 2 || best[i] != null).ToArray();
-                if (active.Length == 0) break;
-                Parallel.For(0, 2 * active.Length, options, (index, loop) =>
+                int count = Math.Min(blockSize, Total - offset);
+                for (int pass = 0; pass < attempts / 2 && clock.ElapsedMilliseconds < milliseconds; pass++)
                 {
-                    int remaining = milliseconds - (int)clock.ElapsedMilliseconds;
-                    if (remaining <= 0) { loop.Stop(); return; }
-                    int i = active[index / 2], attempt = 2 * pass + index % 2;
-                    var order = new OrderedSearch(paths[i], false)
+                    var active = Enumerable.Range(offset, count)
+                        .Where(i => pass < 2 || best[i] != null).ToArray();
+                    if (active.Length == 0) break;
+                    Parallel.For(0, 2 * active.Length, options, (index, loop) =>
                     {
-                        QueuedSeed = OrderedSearch.Seed(attempt % workers, attempt / workers)
-                    };
-                    var report = search(order, remaining);
-                    if (pass == 0 && (order.Completed || order.Failure != null))
-                        Interlocked.Increment(ref done[i]);
-                    var hit = report.Ranked.FirstOrDefault();
-                    if (hit == null) return;
-                    lock (best)
-                    {
-                        var old = best[i];
-                        if (old == null || hit.Path.DeltaV < old.Path.DeltaV ||
-                            hit.Path.DeltaV == old.Path.DeltaV && hit.Seed < old.Seed)
-                            best[i] = hit;
-                    }
-                });
+                        int remaining = milliseconds - (int)clock.ElapsedMilliseconds;
+                        if (remaining <= 0) { loop.Stop(); return; }
+                        int i = active[index / 2], attempt = 2 * pass + index % 2;
+                        var order = new OrderedSearch(paths[i], false)
+                        {
+                            QueuedSeed = OrderedSearch.Seed(attempt % workers, attempt / workers)
+                        };
+                        var report = search(order, remaining);
+                        if (order.Completed || order.Failure != null)
+                        {
+                            if (pass == 0) Interlocked.Increment(ref checkedRatios[i]);
+                            Interlocked.Increment(ref finished[i]);
+                        }
+                        var hit = report.Ranked.FirstOrDefault();
+                        if (hit == null) return;
+                        lock (best)
+                        {
+                            var old = best[i];
+                            if (old == null || hit.Path.DeltaV < old.Path.DeltaV ||
+                                hit.Path.DeltaV == old.Path.DeltaV && hit.Seed < old.Seed)
+                                best[i] = hit;
+                        }
+                    });
+                }
             }
-            Checked = done.Count(n => n == 2);
+            token.ThrowIfCancellationRequested();
+            Checked = checkedRatios.Count(n => n == 2);
+            Completed = Enumerable.Range(0, Total).Count(i => finished[i] == (best[i] == null ? 4 : attempts));
             Added = best.Count(h => h != null);
             return best.Where(h => h != null);
         }

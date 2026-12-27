@@ -544,9 +544,9 @@ namespace MGA_PC.KSP
         void CompareCards()
         {
             previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
-            if (work == null && job?.Returns != null && job.Returns.Checked < job.Returns.Total)
-                Tint(MgaLoc.Format("Tempo esgotado: {0}/{1} sequências ressonantes avaliadas. Aumente o tempo de busca.",
-                    job.Returns.Checked, job.Returns.Total), Amber);
+            if (work == null && job?.Returns != null && job.Returns.Completed < job.Returns.Total)
+                Tint(MgaLoc.Format("Busca parcial de ressonâncias: {0}/{1} sequências examinadas, {2} concluídas. Aumente o tempo de busca.",
+                    job.Returns.Checked, job.Returns.Total, job.Returns.Completed), Amber);
             bool filtered = Toggle(clean,MgaLoc.T("Só rotas limpas"));
             int order=Toolbar(sort,Orders);
             if (order != sort || filtered != clean)
