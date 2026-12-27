@@ -120,6 +120,7 @@ public partial class Cases
             double returnUt = hit.UT + dt;
             var moonArc = new Orbit(new Body(m), hit.UT, returnUt, hit.PeR, local);
             var after = new Orbit(new Body(target), returnUt, x.PeUT, pe, back) { eccentricity = ecc, period = ecc < 1 ? 2 * Math.PI * Math.Sqrt(Math.Pow(pe / (1 - ecc), 3) / target.Mu) : double.PositiveInfinity };
+            if (m.Name=="Laythe") ProbeLaythe(chosen,aimPatch,moonArc,after);
             var patches = new List<Orbit> { moonArc, after };
             That(LunarFlight.Return(x, patches), Is.SameAs(after));
             if (!x.Ballistic)

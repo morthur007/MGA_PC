@@ -25,9 +25,10 @@ public partial class Cases
     }
     [TestCase(false, 0d)]
     [TestCase(true, 0d)]
+    [TestCase(true, 0d, true)]
     [TestCase(false, 329.1)]
     [NonParallelizable]
-    public void ApplyIdealChain(bool multi, double drift)
+    public void ApplyIdealChain(bool multi, double drift, bool ghost=false)
     {
         var catalog = StockCatalog();
         var seq = (multi ? "Kerbin,Eve,Kerbin,Duna" : "Kerbin,Eve").Split(',').Select(s => catalog.Single(b => b.Name == s)).ToArray();
@@ -35,7 +36,7 @@ public partial class Cases
         var p = new MgaProblem(seq, 9e7, altitudeMeters: seq.Select(b => b.Atmosphere + 10000).ToArray(), vessel: Real("snapshot").Vessel.Orbit.State.State());
         var tr = TrajectoryRefiner.Refine(p, x, catalog: catalog, windowSeconds: 3000);
         var plan = FlightPlan.Build(seq, tr, "ideal", "Sun");
-        var solver = new IdealSolver(seq, tr) { InjectPe = drift };
+        var solver = new IdealSolver(seq, tr) { InjectPe = drift, HideKerbin=ghost };
         solver.UpdateFlightPlan();
         FlightGlobals.ActiveVessel = new Vessel(solver.flightPlan[0], solver);
         int dumps = 0;
@@ -44,7 +45,7 @@ public partial class Cases
         logs.Clear();
         chain.Apply(plan, true, false, .01);
         ManualEjection.OnExit(plan.departure.exitUT, tr.LocalExit[0]);
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < 60; i++)
             chain.Tick();
         That(logs.Count(l => l.Contains("encounter Eve ")), Is.EqualTo(1));
         using var evidence = System.Text.Json.JsonDocument.Parse(chain.LastInsertion);
@@ -56,6 +57,11 @@ public partial class Cases
             return;
         }
         Assert.That(solver.maneuverNodes.Count, Is.EqualTo(seq.Length), chain.Status);
+        if (ghost) {
+            That(solver.ProbeAdds,Is.EqualTo(1));
+            That(chain.HasProbes,Is.False);
+            That(chain.Incomplete,Is.Null);
+        }
         Near(dumps, seq.Length);
         var replay = BallisticReplay.Run(seq, tr);
         for (int i = 1; i < seq.Length; i++)

@@ -152,9 +152,13 @@ namespace MGA_PC.KSP
         public readonly List<Orbit> flightPlan = new();
         public double InjectPe;
         public Action Rebuild;
+        public bool HideKerbin;
+        public int ProbeAdds;
         public ManeuverNode AddManeuverNode(double ut)
         {
             var n = new ManeuverNode(this, ut);
+            if (HideKerbin && ut>tr.Tau[1]+bodies[0].ReferenceUT+1 && ut<tr.Tau[2]+bodies[0].ReferenceUT-100000)
+                ProbeAdds++;
             maneuverNodes.Add(n);
             UpdateFlightPlan();
             return n;
@@ -169,6 +173,7 @@ namespace MGA_PC.KSP
                 return;
             }
             double epoch = bodies[0].ReferenceUT;
+            var real = maneuverNodes.Where(n=>!HideKerbin || n.UT<=epoch+tr.Tau[1]+1 || n.UT>=epoch+tr.Tau[2]-100000).ToArray();
             for (int i = 0; i < bodies.Length; i++)
             {
                 var b = bodies[i];
@@ -187,10 +192,16 @@ namespace MGA_PC.KSP
                     flightPlan.Add(new Orbit(new Body(sun), last.EndUT, epoch + entry.EntryTime, 0, solar));
                     o = new Orbit(new Body(b), epoch + entry.EntryTime, burn, tr.Periapsis[i] + entry.PeError + (i == 1 && maneuverNodes.Count >= 2 ? InjectPe : 0), entry.LocalEntry);
                 }
+                if (HideKerbin && i==2)
+                {
+                    var probe=maneuverNodes.Except(real).SingleOrDefault();
+                    if (probe!=null) probe.patch=flightPlan.Last();
+                    else if (real.Length==2) break;
+                }
                 flightPlan.Add(o);
-                if (i == maneuverNodes.Count)
+                if (i == real.Length)
                     break;
-                var n = maneuverNodes[i];
+                var n = real[i];
                 n.patch = o;
                 var state = o.State(n.UT);
                 var dv = new NodeFrame(state).Decode(n.DeltaV.V);
