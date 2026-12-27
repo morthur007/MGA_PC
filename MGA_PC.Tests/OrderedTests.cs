@@ -153,4 +153,35 @@ public partial class Cases
         That(only.Sequence, Is.EqualTo(exact.Sequence));
         That(only.Path.DeltaV, Is.GreaterThan(after.Ranked[0].Path.DeltaV));
     }
+
+    [Test]
+    public void AutomaticReturnsUseSeparateSlotsAndCustomSeeds()
+    {
+        var catalog = StockCatalog();
+        BodySnapshot Find(string name) => catalog.Single(b => b.Name == name);
+        var from = Find("Kerbin");
+        var to = Find("Jool");
+        var via = new[] { from, Find("Eve") };
+        var queue = new ReturnQueue();
+        var seen = new System.Collections.Concurrent.ConcurrentBag<string>();
+        SearchReport Visit(OrderedSearch order, int ms)
+        {
+            That(ms, Is.Positive);
+            order.Explore(120, order.InitialWindow, ms, 1, () => 0, default, () => null,
+                (_, _, seed, _) => seen.Add(string.Join("/", order.Sequence.Select(b => b.Name)) + ":" + seed));
+            return new SearchReport();
+        }
+        queue.Run(from, to, via, 4, 2, 10000, default, Visit);
+        That(queue.Checked, Is.EqualTo(3));
+        That(seen, Is.EquivalentTo(
+            from route in new[] { "Kerbin/Eve/Eve/Jool", "Kerbin/Eve/Eve/Kerbin/Jool", "Kerbin/Eve/Kerbin/Kerbin/Jool" }
+            from seed in new[] { 42, 43, 1066, 1067 }
+            select route + ":" + seed));
+        queue.Run(from, to, via, 4, 2, 0, default, Visit);
+        That(queue.Checked, Is.Zero);
+        That(queue.Total, Is.EqualTo(3));
+        That(ReturnQueue.Sequences(from, to, via, 2), Is.Empty);
+        Assert.Throws<OperationCanceledException>(() =>
+            queue.Run(from, to, via, 4, 2, 10000, new CancellationToken(true), Visit));
+    }
 }

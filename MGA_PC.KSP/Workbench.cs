@@ -544,6 +544,9 @@ namespace MGA_PC.KSP
         void CompareCards()
         {
             previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
+            if (work == null && job?.Returns != null && job.Returns.Checked < job.Returns.Total)
+                Tint(MgaLoc.Format("Tempo esgotado: {0}/{1} sequências ressonantes avaliadas. Aumente o tempo de busca.",
+                    job.Returns.Checked, job.Returns.Total), Amber);
             bool filtered = Toggle(clean,MgaLoc.T("Só rotas limpas"));
             int order=Toolbar(sort,Orders);
             if (order != sort || filtered != clean)
@@ -601,6 +604,12 @@ namespace MGA_PC.KSP
                 Tint(i==0 && row.Clean ? row.TopLabel : row.StatusLabel, row.Clean ? Green : Amber);
                 if (selected == idx)
                 {
+                    if (!exactOrder && plan != null && plan.resonantPair > 0)
+                    {
+                        int limit = Math.Min(6,(int)GameSettings.CONIC_PATCH_LIMIT);
+                        Label(MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));
+                        if (plan.RequiredEncounters > limit) Tint(PlanningJob.PatchWarning(plan.RequiredEncounters,limit),Amber);
+                    }
                     if (job != null && idx < job.Results.Count && job.Results[idx].BrakeDiagnostic != null)
                         Tint(job.Results[idx].BrakeDiagnostic, Amber);
                     BeginHorizontal();

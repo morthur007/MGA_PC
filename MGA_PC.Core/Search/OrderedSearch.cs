@@ -95,11 +95,20 @@ namespace MGA_PC.Search
             return score.Violation > 0 && problem.Vessel.HasValue ? "parking" : "Gate B";
         }
 
+        // A queued search evaluates one logical worker without nesting parallel loops.
+        internal int? QueuedSeed;
+        internal bool Completed;
         internal static int Seed(int worker, int round) => unchecked(42 + worker + 1024 * round);
 
         internal void Explore(double start, double width, int milliseconds, int workers, Func<double> millisecondsUsed,
             CancellationToken token, Func<double[]> winner, Action<double,double,int,double[]> evaluate)
         {
+            if (QueuedSeed.HasValue)
+            {
+                evaluate(start, width, QueuedSeed.Value, null);
+                Completed = true;
+                return;
+            }
             var ends = new List<double> { Automatic ? InitialWindow : width };
             if (Automatic)
                 while (ends.Last() < Limit) ends.Add(Math.Min(Limit, 2 * ends.Last()));

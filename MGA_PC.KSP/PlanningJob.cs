@@ -29,12 +29,15 @@ namespace MGA_PC.KSP
         internal string Rejection;
         internal string OrderMetrics => Ordered == null ? "" :
             FormattableString.Invariant($" ordered=true rounds={Ordered.Rounds} windowS={Ordered.Searched:R} firstMs={Ordered.FirstSolutionMs:F2} seed={WinningSeed?.ToString() ?? "-"} rejection={Rejection}");
+        internal bool AutomaticBudget = false;
+        internal ReturnQueue Returns;
         internal bool AutoMargin = false;
         internal bool PreviewMoon = true;
         internal int EncounterLimit = 6;
         internal int Workers = Math.Max(1,Math.Min(8,Environment.ProcessorCount-1));
         internal SearchPerf Perf = new SearchPerf();
-        internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count) + OrderMetrics;
+        internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count) + OrderMetrics +
+            (Returns == null ? "" : $" returns={Returns.Checked}/{Returns.Total} added={Returns.Added} availableMs={Returns.AvailableMs}");
         internal string SetOrder(IList<string> names, bool automatic)
         {
             Ordered = null;
@@ -99,7 +102,7 @@ namespace MGA_PC.KSP
             return MgaLoc.T("O refino não confirmou os encontros. Amplie a janela ou revise a sequência.");
         }
 
-        internal void Polish(CancellationToken token)
+        internal void Polish(CancellationToken token, int first = 0)
         {
             if (!PreviewMoon || !Capture || Tree == null || !Vessel.HasValue)
                 return;
@@ -107,7 +110,7 @@ namespace MGA_PC.KSP
             if (!children.Any(LunarPolicy.Massive))
                 return;
             var eligible = children.Count(LunarPolicy.Massive);
-            Parallel.For(0, Results.Count, new ParallelOptions
+            Parallel.For(first, Results.Count, new ParallelOptions
             { CancellationToken = token, MaxDegreeOfParallelism = Workers }, index =>
             {
                 token.ThrowIfCancellationRequested();
@@ -163,6 +166,7 @@ namespace MGA_PC.KSP
         MgaProblem Direct() => new MgaProblem(new[] { From, To }, Budget, altitudeMeters: new[] { Height(From), Height(To) }, capture: Capture, vessel: Vessel, apoapsis: Apo, t0: Start, launchWindow: Width);
         internal void Run(CancellationToken token, int cell = -1)
         {
+            Returns = null;
             Results.Clear();
             Found = 0;
             WinningSeed = null;
@@ -193,6 +197,7 @@ namespace MGA_PC.KSP
                 }
                 return;
             }
+            long started = SearchPerf.Now;
             var report = RouteSearcher.Run(From, To, Via, Catalog, Height, maxLegs: Legs, maxSequences: 32+Math.Max(0,Legs-3)*6, budget: Budget, milliseconds: Milliseconds, vessel: Vessel,
                 capture: Capture, token: token, apoapsis: Apo, seeds: Multi ? new[] { 42, 43, 44, 45 } : new[] { 42 }, dsmMask: Dsm ? -1 : 0, t0: Start, launchWindow: Width, hierarchy: Tree, workers: Workers, perf: Perf,
                 progress: hit => Interlocked.Increment(ref Found), ordered: Ordered);
@@ -206,7 +211,31 @@ namespace MGA_PC.KSP
             Polish(token);
             Perf.Moon=SearchPerf.Now-lunar;
             Perf.Third=SearchPerf.Now-stage;
-            Message = $"{Results.Count}/{report.Tried} {MgaLoc.T("sequências")}" + (report.Truncated ? MgaLoc.T(" (parcial)") : "") + (Results.Count == 0 ? " " + report.RejectedRoutes.FirstOrDefault() : "");
+            if (Ordered == null && Legs >= 3)
+            {
+                int first = Results.Count;
+                Returns = new ReturnQueue();
+                int remaining = Milliseconds - (int)Math.Ceiling(SearchPerf.Ms(SearchPerf.Now - started));
+                // Keep time for the new routes' lunar solves. Never interrupt a
+                // selected brake or take time away from the original search.
+                if (PreviewMoon && Capture && Vessel.HasValue && Tree != null && Tree.Children(To.Name).Any(LunarPolicy.Massive))
+                    remaining -= Math.Min(Math.Max(0, remaining / 4), Math.Max(500, (int)Math.Ceiling(SearchPerf.Ms(Perf.Moon))));
+                foreach (var hit in Returns.Run(From, To, Via, Legs, Workers, remaining, token,
+                    (order, ms) => RouteSearcher.Run(From, To, Via, Catalog, Height, maxLegs: Legs,
+                        budget: AutomaticBudget ? order.Budget : Budget, milliseconds: ms, vessel: Vessel,
+                        capture: Capture, token: token, apoapsis: Apo, t0: Start, launchWindow: Width,
+                        hierarchy: Tree, ordered: order)))
+                {
+                    Add(hit.Sequence, hit.Path, hit);
+                    Interlocked.Increment(ref Found);
+                }
+                lunar = SearchPerf.Now;
+                Polish(token, first);
+                var extraMoon = SearchPerf.Now - lunar;
+                Perf.Moon += extraMoon;
+                Perf.Third += extraMoon;
+            }
+            Message = $"{Results.Count}/{report.Tried + (Returns?.Total ?? 0)} {MgaLoc.T("sequências")}" + (report.Truncated ? MgaLoc.T(" (parcial)") : "") + (Results.Count == 0 ? " " + report.RejectedRoutes.FirstOrDefault() : "");
         }
     }
 }

@@ -336,6 +336,7 @@ namespace MGA_PC.KSP
                     Vessel = tracking ? (StateVector?)null : KspOrbitAdapter.At(Ship.orbit, epoch),
                     Grid = grid && !exactOrder,
                     Start = Num(start),
+                    AutomaticBudget = budget == "auto",
                     Budget = budget == "auto" ? 0 : Num(budget),
                     Margin = margin == "auto" ? 0 : 1000 * Num(margin),
                     Legs = ThemeGeometry.Legs(legs),
