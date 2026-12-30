@@ -101,6 +101,7 @@ namespace MGA_PC.KSP
         }
         void ResetSearch()
         {
+            EndStream(false);
             if (work != null)
                 work.Cancel();
             grid = false;
@@ -118,6 +119,7 @@ namespace MGA_PC.KSP
         }
         void GoTab(int target)
         {
+            if(target==Flow.Fly&&runningSearch!=null)EndStream(true);
             ResetActions();
             tab = target;
             scroll = Vector2.zero;
@@ -139,8 +141,12 @@ namespace MGA_PC.KSP
         }
         void SelectRoute(int i, bool inspect)
         {
+            if(i<0 || i>=(cachedResults?.Length ?? job?.Results.Count ?? 0))return;
+            synchronizationRequest=synchronizationOffer=null;
+            if(selected!=i)newVersion=-1;
             selected = i;
             plan = cachedResults != null ? cachedResults[i] : job?.Results[i].Plan ?? plan;
+            if(plan!=null)Debug.Log(FormattableString.Invariant($"[MGA_PC] select version={plan.searchVersion} phase={plan.searchPhase} seed={plan.returnSeed} total={plan.departure.total:R} moon={plan.selectedMoon}"));
             nodes.SwitchingRoute(plan);
             notice = moonBlock = "";
             failure = false;
@@ -161,7 +167,7 @@ namespace MGA_PC.KSP
                 destinationNames[to % destinations.Length];
             int count = plan?.RequiredEncounters ?? (flybyOrder.Count + 1);
             orderLabel += " • " + (plan != null && plan.resonantPair > 0
-                ? MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,count)
+                ? MgaLoc.Format("Retorno ressonante {0}:1 • {1} encontros",plan.returnYears,count)
                 : MgaLoc.Format("Encontros necessários: {0}",count));
             int limit = Math.Min(6, (int)GameSettings.CONIC_PATCH_LIMIT);
             if (count > limit) orderWarning = PlanningJob.PatchWarning(count, limit);
@@ -202,7 +208,7 @@ namespace MGA_PC.KSP
                 cards = new Card[n];
                 for (int i = 0; i < n; i++)
                     cards[i] = new Card(i, cachedResults != null ? cachedResults[i] : job == null ? plan : null, calendar, job != null && i < job.Results.Count ? job.Results[i] : null);
-                ranked = Card.Rank(cards, sort, clean);
+                ranked = Card.Rank(hiddenPin<0?cards:cards.Where(x=>x.Index!=hiddenPin).ToArray(), sort, clean);
                 if (focusBest && ranked.Length > 0)
                 {
                     var best = ranked[0];
@@ -403,7 +409,14 @@ namespace MGA_PC.KSP
                 GUI.enabled = !layoutBusy && work == null;
                 try
                 {
-                    if (tab == 0)
+                    if(newVersion>=0&&displayed!=null&&selected==hiddenPin){
+                        int upgrade=newVersion;var owner=displayed;
+                        if(tab==0)Link(MgaLoc.T("Inspecionar versão mantida"),()=>GoTab(1));
+                        Tint(MgaLoc.T("Há uma versão melhor da rota selecionada."),Amber);
+                        Link(MgaLoc.T("Selecionar nova versão"),()=>{if(displayed==owner)SelectRoute(upgrade,false);});
+                    }
+                    if(tab==0&&runningSearch!=null)CompareCards();
+                    else if (tab == 0)
                         Planner();
                     else if (tab == 1)
                         Inspect();
@@ -433,6 +446,7 @@ namespace MGA_PC.KSP
                 EndHorizontal();
                 return;
             }
+            if(runningSearch!=null){StreamFooter();return;}
             if (work != null)
             {
                 Label(progress);
@@ -458,6 +472,16 @@ namespace MGA_PC.KSP
             if (moonBlock.Length > 0)
             {
                 Tint(moonBlock, Red);
+                if(plan!=null && synchronizationOffer==plan){
+                    Tint(MgaLoc.T("A órbita mudou. A ressincronização ajusta a partida e os encontros mantendo a lua e o ramo."),Red);
+                    var selectedPlan=plan;
+                    Link(MgaLoc.T("Ressincronizar e aplicar"),()=>{
+                        if(plan!=selectedPlan || synchronizationOffer!=selectedPlan)return;
+                        synchronizationRequest=plan;
+                        moonBlock="";
+                        ApplyAll();
+                    });
+                }
                 if (plan?.Brake != null)
                     Link(MgaLoc.T("Usar captura direta"), () => SwitchBrake(null, true));
                 NextClean();
@@ -563,17 +587,17 @@ namespace MGA_PC.KSP
                 Tint(MgaLoc.Format("{0} rota(s) sem solução de inclinação. Revise o ângulo ou use Livre.",job.Unoriented),Amber);
             if (planeMode != 0 && capture==0)
                 Tint(MgaLoc.T("Inclinação de passagem via TCM."),Amber);
-            else previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
+            else if(runningSearch==null) previewMoon = Toggle(previewMoon,MgaLoc.T("Freio lunar  <size=11><color=#8393A0>em todas as rotas</color></size>"));
             if (work == null && job?.Returns != null && job.Returns.Completed < job.Returns.Total)
                 Tint(MgaLoc.Format("Busca parcial de ressonâncias: {0}/{1} sequências examinadas, {2} concluídas. Aumente o tempo de busca.",
                     job.Returns.Checked, job.Returns.Total, job.Returns.Completed), Amber);
             bool filtered = Toggle(clean,MgaLoc.T("Só rotas limpas"));
             int order=Toolbar(sort,Orders);
             if (order != sort || filtered != clean)
-                queue.Enqueue(() => { sort = order; clean = filtered; focusBest = true; InvalidateCards(); routeScroll=Vector2.zero; });
+                queue.Enqueue(() => { sort = order; clean = filtered; focusBest = displayed==null; InvalidateCards(); routeScroll=Vector2.zero; });
             if (cards == null || cards.Length == 0)
             {
-                if (work != null || grid)
+                if (runningSearch!=null || work != null || grid)
                     return;
                 if (!searched)
                 {
@@ -627,7 +651,7 @@ namespace MGA_PC.KSP
                     if (!exactOrder && plan != null && plan.resonantPair > 0)
                     {
                         int limit = Math.Min(6,(int)GameSettings.CONIC_PATCH_LIMIT);
-                        Label(MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));
+                        Label(MgaLoc.Format("Retorno ressonante {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));
                         if (plan.RequiredEncounters > limit) Tint(PlanningJob.PatchWarning(plan.RequiredEncounters,limit),Amber);
                     }
                     if (job != null && idx < job.Results.Count && job.Results[idx].BrakeDiagnostic != null)
@@ -697,7 +721,7 @@ namespace MGA_PC.KSP
             }
             if (plan != null && plan.resonantPair > 0)
             {
-                Label(MgaLoc.Format("Retorno balístico {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));
+                Label(MgaLoc.Format("Retorno ressonante {0}:1 • {1} encontros",plan.returnYears,plan.RequiredEncounters));
                 int limit = Math.Min(6,(int)GameSettings.CONIC_PATCH_LIMIT);
                 if (plan.RequiredEncounters > limit) Tint(PlanningJob.PatchWarning(plan.RequiredEncounters,limit),Amber);
             }

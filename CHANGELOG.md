@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-rc.1] - Unreleased
+
+- Progressive search with a fixed initial group and interleaved coverage, refinement, retries and deep space maneuvers. Keep results on stop or cancel the search.
+- Configurable worker budget, deterministic work identities, pinned route versions and a timed search option.
+- Ordered flybys, resonant returns and one optional maneuver before, inside or after a return in progressive search.
+- Arrival inclination, lunar braking with arrival checks, high circular transfers and revised resynchronization.
+- Encounter checks for zero-cost flybys, temporary zero-velocity probes and clearer warnings for incomplete chains.
+- System calendar, scaled windows, flight-time entry in days and warnings for long departure burns.
+- Classic, Retooled and Multi builds. This candidate requires final in-game checks. See the bilingual manuals for limits.
+
+
 ## [0.9.3-beta] - Unreleased
 
 This candidate still requires in-game validation. The plugin supports KSP patched conics only.

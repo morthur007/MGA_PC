@@ -30,6 +30,8 @@ namespace MGA_PC
             bool clockwise = false;
             if (plan != null && plan.IsReturn(next.leg))
             {
+                // A split return is retargeted at the DSM, never with the full ballistic arc.
+                if(plan.returnArc?.Length>0)throw new ArithmeticException("Split return requires DSM targeting");
                 double span = plan.returnYears * Search.Arrival.Period(parent);
                 double elapsed = periUT - plan.departure.epochs[next.leg - 1];
                 // A 2:1 return is not necessarily a two-revolution Lambert arc.

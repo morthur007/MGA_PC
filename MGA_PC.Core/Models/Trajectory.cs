@@ -21,6 +21,7 @@ namespace MGA_PC
     {
         internal int Pair, Years, Branch;
         internal double[] Solution;
+        internal ReturnArc Split;
         public SolverStatus Status;
         public StateVector Ejection;
         public Departure? SynchronizedDeparture;

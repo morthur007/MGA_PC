@@ -391,9 +391,13 @@ namespace MGA_PC.KSP
             var reference = KspOrbitAdapter.At(originalOrbit, ut);
             AlignFrame(source);
             var n = Correct(scheduled[next]);
-            var patch = ship.patchedConicSolver.flightPlan.LastOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == n.body && o.StartUT <= n.ut && (o.EndUT >= n.ut || o.patchEndTransition == Orbit.PatchTransitionType.FINAL));
+            var dsm = source.resonantPair > 0 && n.kind == "DSM";
+            var patches = ship.patchedConicSolver.flightPlan;
+            var patch = (dsm ? Current(patches) : patches).LastOrDefault(o => o != null && o.referenceBody != null && o.referenceBody.bodyName == n.body && o.StartUT <= n.ut && (o.EndUT >= n.ut || o.patchEndTransition == Orbit.PatchTransitionType.FINAL));
             if (patch == null || n.ut <= Planetarium.GetUniversalTime() || n.ut <= owned.Last().UT)
                 throw new InvalidOperationException("Sem patch válido para " + n.kind + " em " + n.body);
+            if (dsm)
+                n = TargetDsm(source, n, KspOrbitAdapter.At(patch,n.ut),patch.referenceBody.gravParameter);
             if (n.kind == "TCM")
             {
                 var final = FinalCorrection(n);

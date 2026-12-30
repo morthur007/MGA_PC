@@ -16,7 +16,7 @@ namespace MGA_PC
         // the smallest correction on the live coast, then slide the entry point
         // along the SOI tangent at fixed UT until the local periapsis matches.
         public static Vec3d AimReturn(StateVector current, double mu, double ut, Boundary entry,
-            double bodyMu, double targetPe)
+            double bodyMu, double targetPe, FlightPlan plan=null)
         {
             var aim = EjectionPlan.Read(entry.localR);
             var relative = EjectionPlan.Read(entry.localV);
@@ -24,14 +24,29 @@ namespace MGA_PC
             var planet = EjectionPlan.Read(entry.primaryR) - aim;
             var velocity = EjectionPlan.Read(entry.primaryV) - relative;
             double dt = entry.ut - ut;
+            // After an internal DSM the remaining coast can change Lambert index as UT
+            // advances. Recover its physical branch from the saved arrival state.
+            int fixedIndex=-1;
+            if(plan?.returnArc?.Length>0 && plan.IsReturn(entry.leg)){
+                var split=ReturnArc.Load(plan);
+                var end=new StateVector(EjectionPlan.Read(entry.lambertR),EjectionPlan.Read(entry.lambertV));
+                if(split==null || split.Clockwise!=(current.R.Cross(current.V).Z<0) ||
+                    KeplerPropagator.Propagate(end,mu,-dt,out var start)!=SolverStatus.Success)
+                    throw new ArithmeticException("DSM branch");
+                var reference=LambertIzzo.Solve(start.R,end.R,mu,dt,split.Clockwise,1);
+                fixedIndex=reference.Solutions.FindIndex(a=>(a.V0-start.V).Norm<1e-5 && (a.V1-end.V).Norm<1e-5);
+                if(fixedIndex<0)throw new ArithmeticException("DSM branch");
+            }
             double Miss(double shift, out Vec3d burn)
             {
                 var target = planet + aim.Norm * (aim + shift * direction).Normalized();
                 var arcs = LambertIzzo.Solve(current.R, target, mu, dt, current.R.Cross(current.V).Z < 0, 1);
                 double best = double.PositiveInfinity, miss = double.NaN;
                 burn = default;
-                foreach (var arc in arcs.Solutions)
+                for (int i=0;i<arcs.Solutions.Count;i++)
                 {
+                    if(fixedIndex>=0 && i!=fixedIndex)continue;
+                    var arc=arcs.Solutions[i];
                     var dv = arc.V0 - current.V;
                     if (dv.Norm >= best || KeplerPropagator.Propagate(new StateVector(current.R, arc.V0),
                         mu, dt, out var state) != SolverStatus.Success || (state.R - target).Norm > 1) continue;

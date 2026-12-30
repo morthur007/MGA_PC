@@ -50,7 +50,7 @@ namespace MGA_PC
         void Value(Type t, string name)
         {
             field = name;
-            if (name == "$.directNodes" || name == "$.selectedMoon" || name == "$.directCapture" || name == "$.brakeOptions")
+            if (name == "$.searchVersion" || name == "$.searchPhase" || name == "$.directNodes" || name == "$.selectedMoon" || name == "$.directCapture" || name == "$.brakeOptions")
             {
                 if (Peek() == 'n' && text.Substring(pos).StartsWith("null", StringComparison.Ordinal))
                 {
@@ -67,7 +67,7 @@ namespace MGA_PC
             }
             if (t == typeof(string))
             {
-                if (Peek() != '"' || Take().Length == 2 && name != "$.selectedMoon")
+                if (Peek() != '"' || Take().Length == 2 && name != "$.selectedMoon" && name != "$.searchVersion" && name != "$.searchPhase")
                     throw Error("texto não vazio obrigatório");
                 return;
             }
@@ -82,7 +82,7 @@ namespace MGA_PC
             }
             if (t.IsArray)
             {
-                if ((name == "$.altitudes" || name == "$.seed" || name == "$.returnSolution" || name == "$.secondaryMoonEncounters") && Peek() == 'n' && text.Substring(pos).StartsWith("null", StringComparison.Ordinal))
+                if ((name == "$.altitudes" || name == "$.seed" || name == "$.returnArc" || name == "$.returnSolution" || name == "$.secondaryMoonEncounters") && Peek() == 'n' && text.Substring(pos).StartsWith("null", StringComparison.Ordinal))
                 {
                     pos += 4;
                     return;
@@ -101,7 +101,7 @@ namespace MGA_PC
                     }
                 field = name;
                 Expect(']');
-                if (t == typeof(double[]) && !name.EndsWith(".epochs") && name != "$.altitudes" && name != "$.seed" && name != "$.returnSolution" && n != 3)
+                if (t == typeof(double[]) && !name.EndsWith(".epochs") && name != "$.altitudes" && name != "$.seed" && name != "$.returnArc" && name != "$.returnSolution" && n != 3)
                     throw Error("vetor requer 3 números");
                 return;
             }
@@ -124,7 +124,7 @@ namespace MGA_PC
             foreach (var f in t.GetFields())
                 if (!seen.Contains(f.Name) && !(t == typeof(Search.BrakePlan) && f.Name == "MoonMargin") &&
                     !(t == typeof(FlightPlan) && (f.Name == "directNodes" || f.Name == "directPlane" || f.Name == "plane" || f.Name == "resonantPair" || f.Name == "returnYears" ||
-                        f.Name == "returnBranch" || f.Name == "returnSeed" || f.Name == "returnSolution" ||
+                        f.Name == "searchVersion" || f.Name == "searchPhase" || f.Name == "returnBranch" || f.Name == "returnSeed" || f.Name == "returnArc" || f.Name == "returnSolution" ||
                         f.Name == "parkingRadius" || f.Name == "arrivalMu")) &&
                     !(t == typeof(FlightNode) && f.Name == "closedLoopCorrectionDv") && !(t == typeof(FlightPlan) && (f.Name == "directCapture" || f.Name == "selectedMoon" || f.Name == "captureMode" || f.Name == "brakeOptions" || f.Name == "seed" || f.Name == "altitudes" || f.Name == "secondaryMoonEncounters" || f.Name == "captureApo" || f.Name == "boundaries" || f.Name == "gateCResidual" || f.Name == "initialResidual" || f.Name == "iterations")))
                 {

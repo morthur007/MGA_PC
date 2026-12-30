@@ -524,7 +524,7 @@ namespace MGA_PC.KSP
                 last = KspOrbitAdapter.At(patch, ut);
                 chosenUT = ut;
                 var dv = plan.IsReturn(entry.leg)
-                    ? LiveTarget.AimReturn(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, targetPe)
+                    ? LiveTarget.AimReturn(last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, targetPe,plan)
                     : plan.plane.Aim(plan, last, patch.referenceBody.gravParameter, ut, entry, target.gravParameter, encounter);
                 // Reject candidates that do not yield a finite safe encounter Pe (e.g., pe=NaN / reversed orbit).
                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, last, dv, ut, encounter);
@@ -717,8 +717,8 @@ namespace MGA_PC.KSP
                 }
                 if (exactOrder && HasReturn)
                     Label(MgaLoc.T("Retorno balístico automático (1:1 ou 2:1). Sem manobras em trânsito."));
-                else dsm = Toggle(dsm, MgaLoc.T("Uma manobra em trânsito por perna"));
-                if (!exactOrder) multi = Toggle(multi, MgaLoc.T("Várias sementes de busca"));
+                else dsm = Toggle(dsm, unlimited && !grid && !exactOrder ? MgaLoc.T("Manobras em trânsito (DSM) • até uma por rota ressonante") : MgaLoc.T("Uma manobra em trânsito por perna"));
+                if (!exactOrder) multi = Toggle(multi, MgaLoc.T("Explorar mais soluções (mais lento)"));
                 Link(MgaLoc.T("Tempo e margens automáticos"), () => { width = budget = margin = "auto"; budgetDays = null; invalidBudget = false; });
                 Field(MgaLoc.T("Partida mínima (+s)"), ref start);
                 bool preset = Array.IndexOf(Span, width) > 0;
@@ -727,7 +727,13 @@ namespace MGA_PC.KSP
                 Field(MgaLoc.T("Janela (s)") + (preset ? " • " + WindowName() : ""), ref customWidth);
                 if (customWidth != oldWidth) width = customWidth;
                 BudgetField();
-                Field(MgaLoc.T("Busca (ms)"), ref milliseconds);
+                if(!grid&&!exactOrder)
+                {
+                    var progressive = Toggle(unlimited,MgaLoc.T("Busca progressiva sem limite de tempo"));
+                    if(progressive!=unlimited)queue.Enqueue(()=>unlimited=progressive);
+                }
+                if(!grid&&!exactOrder&&unlimited)WorkerControls();
+                if(grid||exactOrder||!unlimited)Field(MgaLoc.T("Busca (ms)"), ref milliseconds);
                 Field(MgaLoc.T("Margem sobre atmosfera (km)"), ref margin);
             }
             if (tracking)

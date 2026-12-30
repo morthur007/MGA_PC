@@ -33,7 +33,7 @@ namespace MGA_PC.KSP
             autoDump = value;
         }
         string minimum = "0.01";
-        double Minimum() => tcm ? double.Parse(minimum.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture) : NodeFrame.DefaultThreshold;
+        double Minimum() => tcm ? Num(minimum) : NodeFrame.DefaultThreshold;
         void SaveDump(FlightPlan p)
         {
             try
@@ -59,6 +59,7 @@ namespace MGA_PC.KSP
         Vessel Ship => tracking ? null : FlightGlobals.ActiveVessel;
         void Start()
         {
+            LoadWorkers();
             SetLanguage("en");
             nodes.Dump = p => { if (autoDump) SaveDump(p); };
             tracking = HighLogic.LoadedScene == GameScenes.TRACKSTATION;
@@ -79,6 +80,8 @@ namespace MGA_PC.KSP
         }
         void OnDestroy()
         {
+            if(dirtyPrefs)PlayerPrefs.Save();
+            EndStream(false);
             if (!subscribed && icon == null)
                 return;
             Unlisten();
@@ -155,6 +158,7 @@ namespace MGA_PC.KSP
                     }
                     catch (Exception e) { Fail(e); }
                 }
+                if(!open&&runningSearch!=null)EndStream(true);
                 visible = open;
                 if (visible)
                 {
@@ -168,6 +172,7 @@ namespace MGA_PC.KSP
                         bodies = FlightGlobals.Bodies.Where(b => b != null && b.orbit != null && b.referenceBody != null && b != b.referenceBody).ToArray();
                     try
                     {
+                        PumpStream();
                         ReadView();
                     }
                     catch (Exception e) { Fail(e); }
@@ -176,7 +181,7 @@ namespace MGA_PC.KSP
             if (!visible || theme == null)
                 return;
             float widthNeeded = wide ? 684 : ThemeGeometry.Width;
-            float scale = Mathf.Min(Mathf.Clamp(GameSettings.UI_SCALE,.75f,2f),Screen.width/widthNeeded);
+            float scale = Mathf.Min(Mathf.Clamp(GameSettings.UI_SCALE,.75f,2f),Mathf.Min(Screen.width/widthNeeded, Screen.height/(wide ? 750f : ThemeGeometry.Height)));
             if (scale <= 0) return;
             var matrix = GUI.matrix;
             var skin = GUI.skin;
@@ -204,7 +209,7 @@ namespace MGA_PC.KSP
             }
             finally { GUI.skin = skin; GUI.matrix = matrix; CultureInfo.CurrentCulture = culture; }
         }
-        static double Num(string text) => double.Parse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+        static double Num(string text) => ThemeGeometry.NonNegative(text);
         void Field(string label, ref string value)
         {
             BeginHorizontal();
@@ -340,7 +345,7 @@ namespace MGA_PC.KSP
                     Budget = budget == "auto" ? 0 : Num(budget),
                     Margin = margin == "auto" ? 0 : 1000 * Num(margin),
                     Legs = ThemeGeometry.Legs(legs),
-                    Milliseconds = int.Parse(milliseconds, CultureInfo.InvariantCulture),
+                    Milliseconds = unlimited&&!exactOrder&&!grid?10000:int.Parse(milliseconds, CultureInfo.InvariantCulture),
                     Dsm = dsm,
                     Multi = multi,
                     Capture = capture != 0
@@ -381,6 +386,8 @@ namespace MGA_PC.KSP
                 }
                 if (capture == 2)
                     task.Apo = apo.EndsWith("%") ? Num(apo.TrimEnd('%')) * .01 * z.sphereOfInfluence : Num(apo);
+                if (!(task.Width > 0) || !(task.Budget > 0) || task.Milliseconds <= 0 ||
+                    double.IsInfinity(task.Margin) || double.IsInfinity(task.Apo.GetValueOrDefault())) throw new FormatException();
                 Launch(task);
                 return;
             }
@@ -407,8 +414,12 @@ namespace MGA_PC.KSP
         }
         void Launch(PlanningJob request, int cell = -1)
         {
-            if (work != null || Busy || Time.realtimeSinceStartup - lastClick < .5f)
+            if (runningSearch!=null || work != null || Busy || Time.realtimeSinceStartup - lastClick < .5f)
                 return;
+            if(searchTask!=null&&!searchTask.IsCompleted){
+                notice=MgaLoc.T("Encerrando a busca anterior. Tente novamente em instantes.");
+                return;
+            }
             lastClick = Time.realtimeSinceStartup;
             searchAt = lastClick;
             if (!tracking && nodes.ReleaseDeletedPreview(Planetarium.GetUniversalTime()))
@@ -429,6 +440,12 @@ namespace MGA_PC.KSP
             map = null;
             pendingMap = null;
             var dispatch = Search.SearchPerf.Now;
+            EndStream(false);
+            if(unlimited&&!request.Grid&&request.Ordered==null){
+                job=null;plan=null;file="";
+                StartStream(request);
+                return;
+            }
             var cts = work = new CancellationTokenSource();
             message = MgaLoc.T("Calculando…");
             plan = null;
@@ -512,6 +529,7 @@ namespace MGA_PC.KSP
         {
             if (Busy)
                 return;
+            EndStream(false);
             generation++;
             work?.Cancel();
             InvalidateCards();

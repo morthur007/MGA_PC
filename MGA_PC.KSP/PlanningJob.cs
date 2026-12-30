@@ -8,7 +8,7 @@ using MGA_PC.Search;
 namespace MGA_PC.KSP
 {
     // No Unity references on the worker. One immutable input snapshot per request.
-    internal sealed class PlanningJob
+    internal sealed partial class PlanningJob
     {
         internal Hierarchy Tree = null;
         internal BodySnapshot[] Catalog, Via;
@@ -23,7 +23,7 @@ namespace MGA_PC.KSP
         internal double Parking = 0, FixedCircle = 0;
         internal double Start, Width, Budget, Margin;
         internal Porkchop Map;
-        internal readonly List<Result> Results = new List<Result>();
+        internal List<Result> Results = new List<Result>();
         internal string Message;
         internal int Found;
         internal OrderedSearch Ordered;
@@ -36,7 +36,8 @@ namespace MGA_PC.KSP
         internal bool AutoMargin = false;
         internal bool PreviewMoon = true;
         internal int EncounterLimit = 6;
-        internal int Workers = Math.Max(1,Math.Min(8,Environment.ProcessorCount-1));
+        internal int Workers=WorkerPolicy.Count(0,1,WorkerPolicy.Available);
+        internal bool BackgroundPriority=false;
         internal SearchPerf Perf = new SearchPerf();
         internal string Metrics => Perf.Line(To.Name, Legs-1, Workers, Results.Count) + OrderMetrics +
             (Returns == null ? "" : $" returns={Returns.Checked}/{Returns.Total} completed={Returns.Completed} added={Returns.Added} availableMs={Returns.AvailableMs}");
@@ -112,8 +113,7 @@ namespace MGA_PC.KSP
             if (!children.Any(LunarPolicy.Massive))
                 return;
             var eligible = children.Count(LunarPolicy.Massive);
-            Parallel.For(first, Results.Count, new ParallelOptions
-            { CancellationToken = token, MaxDegreeOfParallelism = Workers }, index =>
+            void EvaluateMoon(int index)
             {
                 token.ThrowIfCancellationRequested();
                 var row=Results[index];
@@ -145,11 +145,15 @@ namespace MGA_PC.KSP
                 var best = p.brakeOptions.FirstOrDefault();
                 if (best != null && p.ArrivalSaving(best) > 1)
                     row.Plan = p.Choose(best.Moon);
-            });
+            }
+            if(Workers==1){
+                for(int i=first;i<Results.Count;i++)EvaluateMoon(i);
+            }else Parallel.For(first,Results.Count,new ParallelOptions{CancellationToken=token,MaxDegreeOfParallelism=Workers},EvaluateMoon);
         }
         internal sealed class Result
         {
             public BodySnapshot[] Bodies;
+            internal Result Copy() => (Result)MemberwiseClone();
             public Trajectory Path;
             public FlightPlan Plan;
             public CaptureMetrics Preview;
@@ -157,7 +161,7 @@ namespace MGA_PC.KSP
             public string BrakeDiagnostic;
             public SecondaryMoonEncounter[] Risks;
         }
-        void Add(BodySnapshot[] b, Trajectory t, RouteHit hit = null)
+        internal void Add(BodySnapshot[] b, Trajectory t, RouteHit hit = null)
         {
             var p = Vessel.HasValue ? FlightPlan.Build(b, t, Name, Parent) : null;
             if (p != null)
@@ -175,7 +179,7 @@ namespace MGA_PC.KSP
             }
             Results.Add(new Result { ParkingExtra = Parking > 0 ? Arrival.Remaining(To.Mu, To.Radius + Height(To), Parking, Parking) : 0, Bodies = b, Path = t, Plan = p, Preview = hit?.CaptureAssist, Risks = hit?.SecondaryMoonEncounters.ToArray() });
         }
-        double Height(BodySnapshot b) => b==To && FixedCircle>0 ? FixedCircle-b.Radius :
+        internal double Height(BodySnapshot b) => b==To && FixedCircle>0 ? FixedCircle-b.Radius :
             PeriapsisSafety.PlannedAltitude(b,AutoMargin ? Arrival.Margin(b) : Margin);
         MgaProblem Direct() => new MgaProblem(new[] { From, To }, Budget, altitudeMeters: new[] { Height(From), Height(To) }, capture: Capture, vessel: Vessel, apoapsis: Apo, t0: Start, launchWindow: Width);
         internal void Run(CancellationToken token, int cell = -1)

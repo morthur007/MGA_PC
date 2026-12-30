@@ -34,7 +34,7 @@ namespace MGA_PC
         internal void SetReturn(int pair, int years)
         {
             if (pair < 1 || pair+2 >= Bodies.Length || Bodies[pair].Name != Bodies[pair+1].Name ||
-                Lower.Length != Bodies.Length || (years != 1 && years != 2))
+                offsets[pair] != 0 || (Lower.Length != Bodies.Length && Lower.Length != Bodies.Length + 4) || (years != 1 && years != 2))
                 throw new ArgumentException(nameof(pair));
             PairIndex = pair;
             Years = years;

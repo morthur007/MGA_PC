@@ -23,6 +23,7 @@ namespace MGA_PC
     public sealed class FlightPlan
     {
         public int version = 2;
+        public string searchVersion, searchPhase;
         public ArrivalPlane plane;
         public Search.CaptureAssistMode captureMode;
         public string selectedMoon;
@@ -89,6 +90,15 @@ namespace MGA_PC
         // flyby in departure.sequence. Epochs store the fitted encounter times.
         public int resonantPair, returnYears, returnBranch, returnSeed;
         public double[] returnSolution;
+        // Invariant under rotation of the KSP frame. See ReturnArc.Save.
+        public double[] returnArc;
+        public bool ResolveSplit(StateVector state,Boundary entry,double mu,double ut,out LambertArc result)
+        {
+            result=default;
+            var split=ReturnArc.Load(this);
+            return split!=null && IsReturn(entry.leg) &&
+                split.Resolve(state.R,EjectionPlan.Read(entry.primaryR),mu,entry.ut-ut,out result);
+        }
         public bool IsReturn(int leg) => resonantPair > 0 && leg == resonantPair+1;
         public int RequiredEncounters => (encounters?.Length ?? 0) + (Brake == null ? 0 : 1);
         public double captureApo, parkingRadius, arrivalMu;
@@ -210,6 +220,7 @@ namespace MGA_PC
             plan.returnYears = tr.Years;
             plan.returnBranch = tr.Branch;
             plan.returnSolution = tr.Solution;
+            plan.returnArc = tr.Split?.Save();
             plan.gateCResidual = tr.Residual;
             plan.initialResidual = tr.InitialResidual;
             plan.iterations = tr.Iterations;

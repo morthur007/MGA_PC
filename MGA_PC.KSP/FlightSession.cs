@@ -97,6 +97,7 @@ namespace MGA_PC.KSP
             double limit = Num(maxTcm), lower = Num(floorTcm), threshold = Minimum();
             if (!(limit > 0 && MathCompat.IsFinite(limit) && lower >= 0 && lower <= limit && threshold >= 0 && threshold <= limit && threshold <= 10))
                 throw new ArgumentException("Revise orçamento, mínimo e limiar técnico.");
+            if(runningSearch!=null)EndStream(true);
             lastClick = Time.realtimeSinceStartup;
             lastReconcile = null;
             var current = plan;
@@ -270,6 +271,7 @@ namespace MGA_PC.KSP
         void Loaded(ConfigNode ignored)
         {
             refresh = true;
+            EndStream(false);
             generation++;
             work?.Cancel();
         }
@@ -280,6 +282,7 @@ namespace MGA_PC.KSP
         void Changed(Vessel ignored)
         {
             refresh = true;
+            EndStream(false);
             generation++;
             work?.Cancel();
         }
@@ -325,6 +328,7 @@ namespace MGA_PC.KSP
                 legs = legs,
                 ms = milliseconds,
                 via = via.ToArray(),
+                timedSearch = !unlimited,
                 multi = multi,
                 dsm = dsm,
                 grid = grid,
@@ -337,6 +341,7 @@ namespace MGA_PC.KSP
         }
         void CancelOld()
         {
+            EndStream(false);
             generation++;
             work?.Cancel();
             work = null;
@@ -425,7 +430,7 @@ namespace MGA_PC.KSP
                 return;
             }
             restored = m;
-            if (m.positioned)
+            if (m.positioned && MathCompat.IsFinite(m.windowX) && MathCompat.IsFinite(m.windowY))
             {
                 window.x = m.windowX;
                 window.y = m.windowY;
@@ -435,36 +440,37 @@ namespace MGA_PC.KSP
             if(string.IsNullOrEmpty(lastDump) || !System.IO.Path.IsPathRooted(lastDump)) lastDump=MgaLoc.T("Nenhum dump salvo nesta sessão");
             advanced = m.expanded;
             wide = m.wide;
-            sort = m.order;
+            sort = Math.Max(0,Math.Min(Orders.Length-1,m.order));
             clean = m.clean;
             customVia = m.customVia || (!m.positioned && m.via?.Length > 0);
             previewMoon = m.previewMoon;
-            tab = m.tab;
-            to = m.to;
-            capture = m.capture;
-            planeMode = m.planeMode;
+            tab = Math.Max(0,Math.Min(2,m.tab));
+            to = Math.Max(0,m.to);
+            capture = m.capture >= 0 && m.capture <= 3 ? m.capture : 1;
+            planeMode = Math.Max(0,Math.Min(3,m.planeMode));
             planeDegrees = m.planeDegrees ?? "30";
             retrograde = m.retrograde;
             parkingKm = m.parkingKm ?? "0";
             open = m.open;
             keep = m.keep;
             autoDump = m.autoDump;
+            unlimited = !m.timedSearch;
             multi = m.multi;
             exactOrder = m.exactOrder;
             if (m.flybyOrder != null) flybyOrder.AddRange(m.flybyOrder);
             grid = m.grid && !exactOrder;
             dsm = m.dsm;
             tcm = m.tcm;
-            maxTcm = m.max;
-            floorTcm = m.floor;
-            minimum = m.threshold;
-            start = m.start;
+            maxTcm = m.max ?? "10";
+            floorTcm = m.floor ?? "0.05";
+            minimum = m.threshold ?? "0.01";
+            start = string.IsNullOrWhiteSpace(m.start) ? "120" : m.start;
             width = ThemeGeometry.Window(m.width);
             budget = string.IsNullOrWhiteSpace(m.budget) ? "auto" : m.budget;
             budgetDays = null;
             invalidBudget = false;
-            margin = m.margin;
-            apo = m.apo;
+            margin = string.IsNullOrWhiteSpace(m.margin) ? "10" : m.margin;
+            apo = string.IsNullOrWhiteSpace(m.apo) ? "95%" : m.apo;
             legs = ThemeGeometry.Legs(m.legs).ToString(System.Globalization.CultureInfo.InvariantCulture);
             milliseconds = string.IsNullOrWhiteSpace(m.ms) ? DefaultSearchMilliseconds : m.ms;
             if (m.via != null)

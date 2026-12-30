@@ -172,13 +172,36 @@ namespace MGA_PC.KSP
         {
             if (!duringFlight && owned.Count>0) { VerifyOwned(); RememberGeneration(); }
         }
+        // A coast extrapolated through a not-yet-inserted flyby is not the
+        // outgoing arc. Never defer the actual next encounter, an incidental
+        // encounter, a single step or a monitor check during flight.
+        internal static bool PendingCorrection(FlightPlan plan,FlightNode burn,string body,double start){
+            if(burn?.kind!="Flyby" || plan?.encounters==null || plan.departure?.epochs==null ||
+                start<=burn.ut)return false;
+            int index=Array.FindIndex(plan.departure.epochs,t=>Math.Abs(t-burn.ut)<.001);
+            if(index<1 || index>=plan.encounters.Length || plan.encounters[index-1].body!=burn.body)return false;
+            for(int i=index;i<plan.encounters.Length&&i+1<plan.departure.epochs.Length;i++){
+                var e=plan.encounters[i];
+                if(e.body==body && Math.Abs(e.ut-start)<=plan.departure.epochs[i+1]-e.ut)return true;
+            }
+            return false;
+        }
         void CheckProbeEncounters(ProbeMark probe)
         {
             // A single solver rebuild can expose several SOIs, even if the
             // intended target is still missing. Check actual entries in order.
             foreach (var patch in Current(ship.patchedConicSolver.flightPlan))
                 if (patch.StartUT > probe.ut && patch.patchStartTransition == Orbit.PatchTransitionType.ENCOUNTER)
-                    RequireSafe(patch);
+                {
+                    var danger=UnsafePatch(patch);
+                    if(danger==null)continue;
+                    if(!duringFlight && !singleStep && All && chain && next<scheduled.Length &&
+                        PendingCorrection(source,scheduled[next],patch.referenceBody.bodyName,patch.StartUT)){
+                        Debug.LogWarning("[MGA_PC] provisional coast before "+scheduled[next].body+" correction: "+danger);
+                        continue;
+                    }
+                    throw new InvalidOperationException(danger);
+                }
         }
         void ProbeStep(double now)
         {
@@ -241,7 +264,7 @@ namespace MGA_PC.KSP
             foreach (var p in probes)
             {
                 if (p.keep || !owned.Any(n=>n!=null && n.UT>p.entry && ship.patchedConicSolver.maneuverNodes.Contains(n))) continue;
-                beforeRemoval=Upcoming(now,double.PositiveInfinity).Where(mark=>Visible(mark)!=null).ToArray();
+                beforeRemoval=Upcoming(now,!duringFlight && chain && next<scheduled.Length?scheduled[next].ut:double.PositiveInfinity).Where(mark=>Visible(mark)!=null).ToArray();
                 if (!beforeRemoval.Any(mark=>mark.leg==p.leg)) continue;
                 testingRemoval=p;
                 p.keep=true;

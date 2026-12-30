@@ -71,7 +71,14 @@ namespace MGA_PC
             return true;
         }
 
-        internal static Trajectory Close(MgaProblem p, double[] x, BodySnapshot[] catalog, CancellationToken token, double[] initial = null)
+        internal static Trajectory Close(MgaProblem p, double[] x, BodySnapshot[] catalog, CancellationToken token, double[] initial = null, Action<double[,]> diagnose=null)
+            => Shoot(p,x,catalog,token,initial,null,diagnose);
+
+        internal static Trajectory Split(MgaProblem p,double[] x,BodySnapshot[] catalog,CancellationToken token,
+            double[] initial, ReturnArc arc) => Shoot(p,x,catalog,token,initial,arc ?? throw new ArgumentNullException(nameof(arc)));
+
+        static Trajectory Shoot(MgaProblem p,double[] x,BodySnapshot[] catalog,CancellationToken token,
+            double[] initial,ReturnArc split,Action<double[,]> diagnose=null)
         {
             int n = p.Bodies.Length, k = p.PairIndex, d = 6 * (n - 1);
             var vin = new Vec3d[n];
@@ -93,8 +100,11 @@ namespace MGA_PC
             double span = p.Years * Arrival.Period(p.Bodies[k]);
             // One speed-continuity constraint per flyby. Hold the first encounter
             // epoch fixed and solve the remaining flight times, starting after the pair.
-            int size = d + n - 1;
-            int Offset(int i) => d + 2 + (i - (k + 2) + n - 2) % (n - 2);
+            bool powered = split != null;
+            int size = d + n - 1 - (powered ? 2 : 0);
+            if (powered && (initial == null || x.Length != n || p.Lower.Length != n || !(Abs(split.Delay) <= span/2)))
+                return Fail(SolverStatus.InvalidInput,"split");
+            int Offset(int i) => d + (powered ? 0 : 2) + (i - (k + 2) + n - 2) % (n - 2);
             if (initial != null && (initial.Length != size || initial.Any(v => !MathCompat.IsFinite(v))))
                 return Fail(SolverStatus.InvalidInput, "solution");
             var z = initial == null ? new double[size] : (double[])initial.Clone();
@@ -114,7 +124,7 @@ namespace MGA_PC
                     vin[i + 1] = Read(q, 6 * i + 3);
                 }
                 for (int i = 0; i < n; i++)
-                    tr.Tau[i] = (i > 0 ? tr.Tau[i - 1] : 0) + (i == k + 1 ? span + q[d] * 100 : x[i])
+                    tr.Tau[i] = (i > 0 ? tr.Tau[i - 1] : 0) + (i == k + 1 ? span + (powered ? split.Delay : q[d] * 100) : x[i])
                         + (i >= 2 && i != k + 1 ? q[Offset(i)] * 1000 : 0);
                 tr.Status = SolverStatus.Success;
                 tr.DeltaV = 0;
@@ -213,9 +223,20 @@ namespace MGA_PC
                     double start = tr.OutTime[i], end = tr.InTime[i + 1], dt = end - start;
                     if (dt <= 0)
                         return Fail(SolverStatus.NoSolution, "chronology");
+                    Impulse impulse = default;
                     var a = exit[i];
                     var b = entry[i + 1];
-                    if (i == k)
+                    if (i == k && powered)
+                    {
+                        if (!split.Match(p, tr.Tau[i], vin[i], vout[i], a, b, dt,
+                            out impulse, out var angular, out var terminal))
+                            return Fail(SolverStatus.NoSolution, "split branch");
+                        errors[6*i] = angular.X;
+                        errors[6*i+1] = angular.Y;
+                        Put(errors,6*i+2,terminal);
+                        for(int j=1;j<n-1;j++) errors[d-2+j]=vin[j].Norm-vout[j].Norm;
+                    }
+                    else if (i == k)
                     {
                         double axis = 1 / (2 / a.R.Norm - a.V.NormSq / p.Mu);
                         if (!(axis > 0))
@@ -235,14 +256,16 @@ namespace MGA_PC
                     }
                     else
                     {
-                        if (LambertIzzo.Single(a.R, b.R, p.Mu, dt, out var arc) != SolverStatus.Success)
+                        if (p.Transfer(i, x, a.R, b.R, dt, out var arc, out impulse) != SolverStatus.Success)
                             return Fail(SolverStatus.NoSolution, "Lambert");
-                        Put(errors, 6 * i, arc.V0 - a.V);
-                        Put(errors, 6 * i + 3, arc.V1 - b.V);
+                        int row=6*i-(powered && i>k ? 1 : 0);
+                        Put(errors, row, arc.V0 - a.V);
+                        Put(errors, row + 3, arc.V1 - b.V);
                         a = new StateVector(a.R, arc.V0);
                         b = new StateVector(b.R, arc.V1);
                     }
-                    tr.Legs[i] = new Leg { Start = start, End = end, Departure = a, Arrival = b };
+                    tr.DeltaV += impulse.Burn.Norm;
+                    tr.Legs[i] = new Leg { Dsm = impulse, Start = start, End = end, Departure = a, Arrival = b };
                 }
                 tr.Hazard = geometry > 1e-10 ? "turn" : null;
                 return tr;
@@ -260,6 +283,24 @@ namespace MGA_PC
                     tr.InitialResidual = tr.Residual;
                 if (tr.Residual < 1e-8)
                 {
+                    var observe=powered ? split.Diagnose : diagnose;
+                    if (observe!=null)
+                    {
+                        var matrix=new double[size,size];
+                        var plus=new double[size];
+                        var minus=new double[size];
+                        for(int j=0;j<size;j++){
+                            double old=z[j], dh=1e-4;
+                            z[j]=old+dh;
+                            if(Residual(z,plus).Status!=SolverStatus.Success)return tr;
+                            z[j]=old-dh;
+                            if(Residual(z,minus).Status!=SolverStatus.Success)return tr;
+                            z[j]=old;
+                            for(int r=0;r<size;r++)matrix[r,j]=(plus[r]-minus[r])/(2*dh);
+                        }
+                        observe(matrix);
+                        if(Residual(z,f).Status!=SolverStatus.Success)return tr;
+                    }
                     for (int i = 1; i < n; i++)
                     {
                         double legTime = tr.Tau[i] - tr.Tau[i - 1];
@@ -271,7 +312,7 @@ namespace MGA_PC
                     var repeated = tr.Legs[k].Departure;
                     var h = repeated.R.Cross(repeated.V);
                     double e = (repeated.V.Cross(h) / p.Mu - repeated.R.Normalized()).Norm;
-                    if (h.NormSq / (p.Mu * (1 + e)) <= p.Bodies[0].CentralRadius)
+                    if (!powered && h.NormSq / (p.Mu * (1 + e)) <= p.Bodies[0].CentralRadius)
                         return Fail(SolverStatus.NoSolution, "star");
                     // Replay the actual pre-burn parking state and both local halves.
                     for (int j = 0; j < n; j++)
@@ -298,21 +339,43 @@ namespace MGA_PC
                                 return Fail(SolverStatus.NoSolution, "boundary");
                         }
                     }
+                    bool Replay(Leg leg)
+                    {
+                        return KeplerPropagator.Propagate(leg.Departure, p.Mu, leg.End - leg.Start, out var actual) == SolverStatus.Success &&
+                            (leg.PositionResidual = (actual.R - leg.Arrival.R).Norm) <= 1 && (actual.V - leg.Arrival.V).Norm <= 1e-5;
+                    }
                     foreach (var leg in tr.Legs)
                     {
-                        if (KeplerPropagator.Propagate(leg.Departure, p.Mu, leg.End - leg.Start, out var actual) != SolverStatus.Success ||
-                           (leg.PositionResidual = (actual.R - leg.Arrival.R).Norm) > 1 || (actual.V - leg.Arrival.V).Norm > 1e-5)
-                            return Fail(SolverStatus.NoSolution, "replay");
+                        if (leg.Dsm.Offset == 0)
+                        {
+                            if (!Replay(leg)) return Fail(SolverStatus.NoSolution, "replay");
+                            continue;
+                        }
+                        foreach (var segment in leg.Segments())
+                        {
+                            if (!Replay(segment)) return Fail(SolverStatus.NoSolution, "DSM replay");
+                            leg.PositionResidual = Max(leg.PositionResidual, segment.PositionResidual);
+                        }
                     }
                     // The two finite SOI endpoints resolve the point-model singularity.
                     // Record the Lambert branch for replay, never infer it from the ratio.
                     var arc = tr.Legs[k];
-                    var solutions = LambertIzzo.Solve(arc.Departure.R, arc.Arrival.R, p.Mu, arc.End - arc.Start,
-                        arc.Departure.R.Cross(arc.Departure.V).Z < 0, 1);
-                    int branch = solutions.Solutions.FindIndex(s => (s.V0 - arc.Departure.V).Norm < 1e-5 &&
-                        (s.V1 - arc.Arrival.V).Norm < 1e-5);
-                    if (branch < 0 || Abs(z[d + 1] * 100) > span / 2 || Abs(z[d] * 100) > span / 2)
-                        return Fail(SolverStatus.NoSolution, "branch");
+                    int branch;
+                    if(powered)
+                    {
+                        if(!split.Check(arc,p.Mu)) return Fail(SolverStatus.NoSolution,"winding");
+                        branch=split.Parent;
+                        tr.Split=split;
+                    }
+                    else
+                    {
+                        var solutions = LambertIzzo.Solve(arc.Departure.R, arc.Arrival.R, p.Mu, arc.End - arc.Start,
+                            arc.Departure.R.Cross(arc.Departure.V).Z < 0, 1);
+                        branch = solutions.Solutions.FindIndex(s => (s.V0 - arc.Departure.V).Norm < 1e-5 &&
+                            (s.V1 - arc.Arrival.V).Norm < 1e-5);
+                        if (branch < 0 || Abs(z[d + 1] * 100) > span / 2 || Abs(z[d] * 100) > span / 2)
+                            return Fail(SolverStatus.NoSolution, "branch");
+                    }
                     tr.Pair = k;
                     tr.Years = p.Years;
                     tr.Branch = branch;

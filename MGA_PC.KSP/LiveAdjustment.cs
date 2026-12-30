@@ -167,7 +167,7 @@ namespace MGA_PC.KSP
                             return null;
                         var at = KspOrbitAdapter.At(coast, t);
                         return plan.IsReturn(leg)
-                            ? LiveTarget.AimReturn(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, plan.encounters[leg-1].pe)
+                            ? LiveTarget.AimReturn(at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, plan.encounters[leg-1].pe,plan)
                             : plan.plane.Aim(plan, at, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                     }
                     double safety = Search.PeriapsisSafety.ComputeSafePeriapsisRadius(KspBodySnapshot.Capture(target,now));
@@ -784,7 +784,7 @@ namespace MGA_PC.KSP
                                 if (coast == null) return null;
                                 var stateAt = KspOrbitAdapter.At(coast, t);
                                 var dv = plan.IsReturn(leg)
-                                    ? LiveTarget.AimReturn(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, targetPe)
+                                    ? LiveTarget.AimReturn(stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, targetPe,plan)
                                     : plan.plane.Aim(plan, stateAt, coast.referenceBody.gravParameter, t, entry, target.gravParameter, encounterUT);
                                 // Reject candidates that do not actually produce a safe finite encounter Pe.
                                 double? predPe = PreviewReadout.PredictedPe(targetSnapCheck, stateAt, dv, t, encounterUT);

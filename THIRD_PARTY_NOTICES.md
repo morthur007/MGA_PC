@@ -13,3 +13,7 @@ ESA PyKEP/kep3 v3.1.0, revision `631c6ed33866e3df19f42b4609635349deafb6e0`, is a
 Core uses standard .NET platform references. The CLI and tests use System.Text.Json. NUnit, NUnit3TestAdapter and Microsoft.NET.Test.Sdk are test dependencies. Microsoft.NETFramework.ReferenceAssemblies supplies build-time references when needed.
 
 The plugin references the local game and Unity assemblies. Release archives contain no game DLLs, game artwork or third-party solver binaries. The icon and controls are generated in code. The examples contain synthetic data and selected numerical flight exports from KSP1 Retooled.
+
+## Release candidate scope
+
+The numerical regression fixtures and comparison runners stay in the source tree. The installable packages use the game's own managed assemblies at runtime. No PyKEP or kep3 library, planet pack, third-party texture or test runner is shipped. Names of games, systems and mods identify the software used in development and remain the property of their respective owners.

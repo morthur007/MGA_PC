@@ -63,9 +63,17 @@ namespace MGA_PC.Search
             return cost;
         }
 
+        // One population in the streaming scheduler. Each closure is delivered
+        // before the legacy best-per-sequence comparison.
+        public static void Run(BodySnapshot[] path,int attempt,int workers,
+            Action<OrderedSearch,Action<RouteHit>> solve, Action<RouteHit> onClosed)
+        {
+            solve(Streams.Order(path,attempt,workers),onClosed);
+        }
+
         public IEnumerable<RouteHit> Run(BodySnapshot from, BodySnapshot to, BodySnapshot[] via, int legs,
             int workers, int milliseconds, CancellationToken token,
-            Func<OrderedSearch, int, SearchReport> search)
+            Func<OrderedSearch, int, SearchReport> search, Action<RouteHit> closed=null)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             AvailableMs = Math.Max(0, milliseconds);
@@ -111,6 +119,7 @@ namespace MGA_PC.Search
                         }
                         var hit = report.Ranked.FirstOrDefault();
                         if (hit == null) return;
+                        closed?.Invoke(hit);
                         lock (best)
                         {
                             var old = best[i];

@@ -8,9 +8,9 @@ namespace MGA_PC.Search
     public static class SelectedRoute
     {
         const double Window = 3000;
-        public static FlightPlan Refit(FlightPlan plan, BodySnapshot[] seq, StateVector ship, BodySnapshot[] moons = null, Action<string> trace = null)
+        public static FlightPlan Refit(FlightPlan plan, BodySnapshot[] seq, StateVector ship, BodySnapshot[] moons = null, Action<string> trace = null, bool resynchronize = false, Hierarchy live = null, System.Threading.CancellationToken token = default)
         {
-            try { return Run(plan, seq, ship, moons, trace); }
+            try { return Run(plan, seq, ship, moons, trace,resynchronize,live,token); }
             catch (RefitFailure) { throw; }
             catch (Exception e) when (e is ArithmeticException || e is ArgumentException || e is InvalidOperationException)
             {
@@ -18,7 +18,7 @@ namespace MGA_PC.Search
             }
         }
 
-        static FlightPlan Run(FlightPlan plan, BodySnapshot[] seq, StateVector ship, BodySnapshot[] moons, Action<string> trace)
+        static FlightPlan Run(FlightPlan plan, BodySnapshot[] seq, StateVector ship, BodySnapshot[] moons, Action<string> trace,bool resynchronize,Hierarchy live,System.Threading.CancellationToken token)
         {
             RefitFailure Bad(string field, object received, string expected, string hint = "Os dados da rota são incompatíveis.")
                 => new RefitFailure(plan, field, received, expected, hint);
@@ -48,6 +48,14 @@ namespace MGA_PC.Search
                     mask |= 1 << (i-1);
                     dim += 4;
                 }
+            }
+            var split=ReturnArc.Load(plan);
+            if(plan.returnArc!=null && plan.returnArc.Length>0){
+                if(split==null || plan.resonantPair<1 || mask!=(1<<plan.resonantPair) ||
+                    plan.nodes.Count(a=>a.kind=="DSM")!=1 || plan.returnBranch<0)
+                    throw Bad("Return.DSM",mask,"one split return");
+                mask=0;
+                dim=n;
             }
             if (plan.seed != null && plan.seed.Length != dim || plan.seed == null && mask != 0)
                 throw Bad("Length", plan.seed?.Length ?? 0, dim.ToString());
@@ -95,14 +103,55 @@ namespace MGA_PC.Search
             if (plan.resonantPair != 0)
             {
                 int pair = plan.resonantPair;
-                if (pair < 1 || pair > n-3 || seq[pair].Name != seq[pair+1].Name || mask != 0 ||
+                if (pair < 1 || pair > n-3 || seq[pair].Name != seq[pair+1].Name || (mask & (1 << pair)) != 0 || dim > n + 4 ||
                     plan.seed == null || plan.returnSolution == null || (plan.returnYears != 1 && plan.returnYears != 2))
                     throw Bad("Resonance", pair, "one internal 1:1 or 2:1 pair");
                 p.SetReturn(pair, plan.returnYears);
                 // The cone coordinate is an angle. The fitted time offsets and
                 // asymptotes belong to the saved solution, not a fresh Lambert arc.
                 x[0] = original;
-                tr = ResonantReturn.Close(p, x, seq, default, plan.returnSolution);
+                var catalog=live?.Children(d.parent) ?? seq;
+                Trajectory RefineReturn()=>split==null
+                    ? ResonantReturn.Close(p,x,catalog,token,plan.returnSolution)
+                    : ResonantReturn.Split(p,x,catalog,token,plan.returnSolution,split);
+                if(resynchronize && plan.Brake!=null){
+                    // Lock the original epoch of the planet periapsis, not the
+                    // launch phase of an orbit that has since drifted.
+                    x[0]=sync;
+                    double basis=first-sync, delta=0, previous=0, oldError=0;
+                    // Near a root, subtracting two almost equal residuals from
+                    // independent finite-SOI solves can flip the secant slope.
+                    // Keep a resolved slope and bracket corrections of opposite sign.
+                    const double epochTolerance=.001;
+                    double slope=double.NaN;
+                    double neg=double.NaN,pos=double.NaN;
+                    tr=null;
+                    for(int i=0;i<18;i++){
+                        x[1]=basis+delta;
+                        if(!(x[1]>=p.Lower[1] && x[1]<=p.Upper[1] && Abs(delta)<=Window))
+                            throw Bad("Moon.Sync",delta,"first leg within flight limits");
+                        tr=RefineReturn();
+                        if(tr.Status!=SolverStatus.Success || tr.Branch!=plan.returnBranch)break;
+                        double error=frozen+tr.Tau[n-1]-d.epochs[n-1];
+                        trace?.Invoke(FormattableString.Invariant($"sync firstDelta={delta:R} arrivalDelta={error:R}"));
+                        if(!MathCompat.IsFinite(error))throw Bad("Moon.Sync",error,"finite arrival epoch");
+                        if(Abs(error)<epochTolerance)break;
+                        if(error<0)neg=delta;else pos=delta;
+                        if(i>0 && delta!=previous && error!=oldError &&
+                            (!MathCompat.IsFinite(slope) || Abs(error-oldError)>32*epochTolerance))
+                            slope=(error-oldError)/(delta-previous);
+                        double next=i==0?1:delta-error/slope;
+                        if(MathCompat.IsFinite(neg)&&MathCompat.IsFinite(pos)){
+                            double lo=Min(neg,pos), hi=Max(neg,pos);
+                            if(!(next>lo&&next<hi) || basis+next==x[1])
+                                next=lo+(hi-lo)*.5;
+                        }
+                        if(!MathCompat.IsFinite(next)||basis+next==x[1])break;
+                        previous=delta;oldError=error;delta=next;
+                    }
+                    if(tr.Status==SolverStatus.Success && Abs(frozen+tr.Tau[n-1]-d.epochs[n-1])>=epochTolerance)
+                        throw Bad("Moon.Sync","no convergence","same arrival epoch","Não foi possível sincronizar a chegada com a lua. Refaça a busca com a órbita atual.");
+                }else tr = RefineReturn();
                 if (tr.Status == SolverStatus.Success && tr.Branch != plan.returnBranch)
                     throw Bad("Resonance.Branch", tr.Branch, plan.returnBranch.ToString());
             }
@@ -136,7 +185,7 @@ namespace MGA_PC.Search
                     if (!valid) throw failure;
                     trace?.Invoke(FormattableString.Invariant($"selectedRefit route={RefitFailure.RouteOf(plan)} recovered shiftS={x[0]-sync:R} tof1={x[1]:R}"));
                 }
-                tr = TrajectoryRefiner.Refine(p, x, windowSeconds: Window);
+                tr = TrajectoryRefiner.Refine(p, x, windowSeconds: Window, catalog:live?.Children(d.parent), token:token);
             }
             if (tr.Status == SolverStatus.InvalidInput && tr.Hazard == "seed") throw RefitFailure.Explain(plan,p,x,ship);
             if (tr.Status != SolverStatus.Success)
@@ -147,16 +196,20 @@ namespace MGA_PC.Search
             result.altitudes = alt;
             result.seed = x;
             result.returnSeed = plan.returnSeed;
+            result.searchVersion=plan.searchVersion;
+            result.searchPhase=plan.searchPhase;
             result.captureApo = plan.captureApo;
             result.parkingRadius = plan.parkingRadius;
             result.arrivalMu = end.Mu;
-            result.secondaryMoonEncounters = plan.secondaryMoonEncounters;
+            result.secondaryMoonEncounters = live==null?plan.secondaryMoonEncounters:LunarPolicy.Scan(seq,tr,live,token).ToArray();
+            if(resynchronize && result.secondaryMoonEncounters?.Length>0)
+                throw Bad("Moon.Sync","secondary encounter","clear path");
             if (plan.captureMode == CaptureAssistMode.SingleMoon)
             {
                 var chosen = plan.Brake ?? throw Bad("Moon.Name", plan.selectedMoon ?? "missing", "available brake", "Seleção lunar incompleta.");
                 if (moons == null || !moons.Any(m => m?.Name == chosen.Moon))
                     throw Bad("Moon.Ephemeris", "missing", chosen.Moon, "Efemérides lunares indisponíveis.");
-                var solution = MoonBrake.Solve(result, seq.Last(), moons, chosen.Margin, only: chosen.Moon, satelliteMargin: chosen.Clearance);
+                var solution = MoonBrake.Solve(result, seq.Last(), moons, chosen.Margin, ct:token, only: chosen.Moon, satelliteMargin: chosen.Clearance);
                 if (solution == null || solution.Ballistic != chosen.Ballistic || solution.MoonAssistedEllipticalCaptureDv > chosen.MoonAssistedEllipticalCaptureDv + 1)
                     throw Bad("Moon.Brake", solution == null ? "unavailable" : RefitFailure.Value(solution.MoonAssistedEllipticalCaptureDv)+","+solution.Ballistic,
                         "dv<="+RefitFailure.Value(chosen.MoonAssistedEllipticalCaptureDv+1)+" ballistic="+chosen.Ballistic, "O freio lunar mudou. Revise a captura direta.");

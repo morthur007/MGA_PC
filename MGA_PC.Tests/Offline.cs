@@ -4,12 +4,13 @@ using NUnit.Framework.Api;
 using NUnit.Framework.Interfaces;
 using NUnit.Framework.Internal;
 
+if(Environment.GetEnvironmentVariable("MGA_B1")=="1"){MGA_PC.Cases.ProfileB();return 0;}
 var runner = new NUnitTestAssemblyRunner(new DefaultTestAssemblyBuilder());
 runner.Load(Assembly.GetExecutingAssembly(), new Dictionary<string, object> { ["NumberOfTestWorkers"] = 0 });
 var result = runner.Run(new Listener(), TestFilter.Empty);
 foreach (var test in Leaves(result))
     {
-        if (test.Output.Contains("SAFETY ") || test.Output.Contains("REFIT ") || test.Output.Contains("ARR ") || test.Output.Contains("OUTER ")) Console.Write(test.Output);
+        if (test.Output.Contains("Scheduler DSM") || test.Output.Contains("Neidon replay") || test.Output.Contains("SAFETY ") || test.Output.Contains("REFIT ") || test.Output.Contains("ARR ") || test.Output.Contains("OUTER ")) Console.Write(test.Output);
         if (test.ResultState.Status != TestStatus.Passed) Console.WriteLine($"{test.Name}: {test.Message} {test.StackTrace}");
     }
 static IEnumerable<ITestResult> Leaves(ITestResult node)

@@ -71,6 +71,23 @@ namespace MGA_PC.KSP
             return Missing();
         }
 
+        // Split returns retain the branch identified on the finite ballistic parent.
+        internal static FlightNode TargetDsm(FlightPlan plan, FlightNode node, StateVector actual, double mu)
+        {
+            var entry = plan.boundaries.FirstOrDefault(b => b.side == "entry" && b.ut > node.ut);
+            LambertArc arc;
+            if (entry == null || !(plan.boundaries[2 * (entry.leg - 1)].ut < node.ut) ||
+                (plan.IsReturn(entry.leg)
+                    ? !plan.ResolveSplit(actual,entry,mu,node.ut,out arc)
+                    : LambertIzzo.Single(actual.R,EjectionPlan.Read(entry.primaryR),mu,entry.ut-node.ut,out arc)!=SolverStatus.Success))
+                throw new InvalidOperationException(MgaLoc.T("A transferência não fechou. Amplie a janela ou revise os corpos."));
+            var dv = arc.V0 - actual.V;
+            double delta = (dv - EjectionPlan.Read(node.burn)).Norm;
+            if (!(delta <= 10))
+                throw new InvalidOperationException(MgaLoc.Format("Correção fora do limite em {0} Δ={1:R} m/s",node.body,delta));
+            return new FlightNode { kind=node.kind, body=node.body, ut=node.ut, burn=FlightPlan.V(dv), closedLoopCorrectionDv=delta };
+        }
+
         FlightNode Correct(FlightNode nominal)
         {
             var brake = source.Brake;

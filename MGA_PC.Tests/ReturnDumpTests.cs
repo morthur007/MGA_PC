@@ -34,6 +34,25 @@ public partial class Cases
         var tr=ResonantReturn.Close(problem,seed,seq.DistinctBy(b=>b.Name).ToArray(),default,solution);
         Assert.That(tr.Status,Is.EqualTo(SolverStatus.Success),tr.Hazard);
         var plan=FlightPlan.Build(seq,tr,"test","Sun");
+
+        using(var cancel=new CancellationTokenSource()){
+            cancel.Cancel();
+            Assert.Throws<OperationCanceledException>(()=>ResonantReturn.Close(problem,seed,seq, cancel.Token,solution));
+        }
+        var older=FlightPlan.Build(seq,tr,"test","Sun");
+        var pin=new PlanningJob.Entry(new PlanningJob.Result{Plan=older,Bodies=seq,Path=tr},"same","a");
+        var newer=new PlanningJob.Entry(new PlanningJob.Result{Plan=plan,Bodies=seq,Path=tr},"same","b");
+        var src=new PlanningJob.Stream(new PlanningJob{Workers=1});
+        var concurrent=Task.Run(()=>new FlightHarness.Board(src,new PlanningJob.Stream.View(new[]{newer},2),pin,older,0,false,new GameCalendar(21600,9201600,null),true));
+        src.Halt(true);
+        var board=concurrent.GetAwaiter().GetResult();
+        Assert.That(board.Next,Is.EqualTo(0));
+        Assert.That(board.Plans[board.Pin],Is.SameAs(older));
+        Assert.That(board.Entries[board.Pin],Is.SameAs(pin));
+        Assert.That(board.Plans[board.Next],Is.SameAs(plan));
+        for(int count=1;count<=64;count++)
+            for(int mode=0;mode<=5;mode++)
+                Assert.That(WorkerPolicy.Count(mode,999,count),Is.InRange(1,count));
         That(plan.returnBranch,Is.EqualTo(data.GetProperty("returnBranch").GetInt32()));
         // The old Build threshold removed every intermediate node.
         That(root.GetProperty("oldSteps").Deserialize<string[]>(),Does.Not.Contain("Flyby"));

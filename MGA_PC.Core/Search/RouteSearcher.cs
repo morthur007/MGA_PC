@@ -65,7 +65,8 @@ namespace MGA_PC.Search
             int maxLegs = 3, int maxSequences = 32, double budget = double.PositiveInfinity,
             int milliseconds = 5000, int seed = 42, int generations = 32,
             StateVector? vessel = null, double window = 3000, bool capture = true, CancellationToken token = default, double? apoapsis = null, int topK = 4, int[] seeds = null, int dsmMask = 0, double t0 = 0, double? launchWindow = null, Hierarchy hierarchy = null, int workers = 1, Action<RouteHit> progress = null,
- CaptureAssistMode assist = CaptureAssistMode.Disabled, int topN = 3, SearchPerf perf = null, OrderedSearch ordered = null)
+ CaptureAssistMode assist = CaptureAssistMode.Disabled, int topN = 3, SearchPerf perf = null, OrderedSearch ordered = null,
+            BodySnapshot[] single = null, Action<RouteHit> validated = null, int returnGenerations=64, Action<double[],int,int,double> failedReturn=null)
         {
             if (maxLegs < 1 || maxLegs > 12 || maxSequences < 1 || milliseconds < 1 || generations < 1 || !(budget > 0)
                 || from.Name == to.Name || !(window > 0))
@@ -90,10 +91,10 @@ namespace MGA_PC.Search
             var setup = SearchPerf.Now;
 
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
-            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+            using (var deadline = single==null ? CancellationTokenSource.CreateLinkedTokenSource(token) : null)
             {
-                deadline.CancelAfter(milliseconds);
-                var ct = deadline.Token;
+                deadline?.CancelAfter(milliseconds);
+                var ct = deadline?.Token ?? token;
                 void Evaluate(BodySnapshot[] sequence, double start, double? span, int? attempt = null, double[] incumbent = null)
                 {
                     int legs = sequence.Length - 1;
@@ -124,7 +125,7 @@ namespace MGA_PC.Search
                                 Candidate[] pool;
                                 try
                                 {
-                                    pool = DifferentialEvolution.Top(variant, current, resonant ? 64 : incumbent != null ? generations * 2 : generations,
+                                    pool = DifferentialEvolution.Top(variant, current, resonant ? returnGenerations : incumbent != null ? generations * 2 : generations,
                                         resonant ? 12 : topK, ct, out var closest, incumbent);
                                     if (ordered != null && pool.Length == 0 && reason == "Gate B")
                                         reason = ordered.Explain(variant, closest.X, ct);
@@ -145,6 +146,7 @@ namespace MGA_PC.Search
                                         report.Refined++;
                                     if (path.Status != SolverStatus.Success)
                                     {
+                                        if (resonant) failedReturn?.Invoke(candidate.X, current, variant.Years, candidate.Score.DeltaV);
                                         reason = path.Status + " " + path.Hazard;
                                         continue;
                                     }
@@ -183,6 +185,7 @@ namespace MGA_PC.Search
                                         }
                                     }
                                     hit.Problem = variant;
+                                    validated?.Invoke(hit);
                                     if (best == null || Compare(hit, best) < 0)
                                     {
                                         best = hit;
@@ -223,7 +226,12 @@ namespace MGA_PC.Search
                 }
                 try
                 {
-                    if (ordered != null)
+                    if(single!=null){
+                        if(ordered==null)Evaluate(single,t0,launchWindow);
+                        else if(ordered.Check(budget,altitude))
+                            Evaluate(single,t0,launchWindow,ordered.QueuedSeed.Value);
+                    }
+                    else if (ordered != null)
                     {
                         report.Tried = perf.Generated = 1;
                         perf.Stage = 1;
@@ -265,7 +273,7 @@ namespace MGA_PC.Search
                         }
                     }
                 }
-                catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
+                catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline?.IsCancellationRequested == true)
                 {
                     report.Truncated = ordered == null;
                 }

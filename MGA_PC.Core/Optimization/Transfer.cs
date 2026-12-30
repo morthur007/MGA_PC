@@ -13,6 +13,7 @@ namespace MGA_PC
     public sealed partial class MgaProblem
     {
         readonly int[] offsets;
+        internal bool Enabled(int leg) => offsets[leg] != 0;
         internal readonly MgaProblem Ballistic;
 
         // Local coordinates around the unbroken Lambert arc. Three independent
@@ -26,6 +27,9 @@ namespace MGA_PC
                 return status;
             if (!(x[k] > 0 && x[k] < 1))
                 return SolverStatus.InvalidInput;
+            // The exact origin of the resonant perturbation is the unsplit incumbent.
+            if (PairIndex != 0 && x[k+1] == 0 && x[k+2] == 0 && x[k+3] == 0)
+                return status;
             var velocity = arc.V0 + new Vec3d(x[k + 1], x[k + 2], x[k + 3]);
             impulse.Offset = x[k] * dt;
             status = KeplerPropagator.Propagate(new StateVector(a, velocity), Mu, impulse.Offset, out impulse.Before);

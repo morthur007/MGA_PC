@@ -10,6 +10,27 @@ namespace MGA_PC.KSP
         internal static void Select(string code) => English=code!="pt-BR";
         internal static readonly Dictionary<string,string> Pairs=new Dictionary<string,string>(StringComparer.Ordinal)
         {
+            {"Encerrando a busca anterior. Tente novamente em instantes.","Finishing the previous search. Try again shortly."},
+            {"Inspecionar versão mantida","Inspect retained version"},
+            {"Há uma versão melhor da rota selecionada.","A better version of the selected route is available."},
+            {"Selecionar nova versão","Select new version"},
+            {"Automático","Automatic"},
+            {"Econômico","Economy"},
+            {"Equilibrado","Balanced"},
+            {"Desempenho","Performance"},
+            {"Máximo","Maximum"},
+            {"Personalizado","Custom"},
+            {"Threads de busca","Search threads"},
+            {"Quantidade","Count"},
+            {"Prioridade abaixo da normal","Below normal priority"},
+            {"Encerrar medição","Stop measuring"},
+            {"Medir FPS","Measure FPS"},
+            {"A órbita mudou. A ressincronização ajusta a partida e os encontros mantendo a lua e o ramo.","The orbit changed. Resynchronizing adjusts departure and encounter times while keeping the moon and branch."},
+            {"Ressincronizar e aplicar","Resynchronize and apply"},
+            {"A ressincronização aumentou o custo. Replaneje antes de aplicar.","Resynchronizing raised the cost. Replan before applying."},
+            {"Não foi possível sincronizar a chegada com a lua. Refaça a busca com a órbita atual.","Could not synchronize arrival with the moon. Search again from the current orbit."},
+            {"Busca progressiva sem limite de tempo","Progressive search without a time limit"},
+            {"Parar e manter resultados","Stop and keep results"},
             {"Aguarde o warp orbital antes de inserir nós.","Wait for on-rails warp before inserting nodes."},
             {"Encontro {0} com {1} fora do alvo. Δt {2:G4} s, Δr {3:G4} m, Δv {4:G4} m/s, ΔPe {5:G4} m. Revise a TCM.","Encounter {0} with {1} off target. Δt {2:G4} s, Δr {3:G4} m, Δv {4:G4} m/s, ΔPe {5:G4} m. Review the TCM."},
             {"Passagem balística. Confira o próximo encontro no mapa.","Ballistic flyby. Check the next encounter on the map."},
@@ -45,7 +66,7 @@ namespace MGA_PC.KSP
             {"Busca parcial de ressonâncias: {0}/{1} sequências examinadas, {2} concluídas. Aumente o tempo de busca.","Partial resonance search: {0}/{1} sequences examined, {2} completed. Increase search time."},
             {"{0}: limite da SOI. Altitude efetiva: {1}.","{0}: SOI limit. Effective altitude: {1}."},
             {"{0}: altitude efetiva {1}, muito acima da automática ({2}).","{0}: effective altitude {1}, well above automatic ({2})."},
-            {"Retorno balístico {0}:1 • {1} encontros","Ballistic return {0}:1 • {1} encounters"},
+            {"Retorno ressonante {0}:1 • {1} encontros","Resonant return {0}:1 • {1} encounters"},
             {"Encontros necessários: {0}","Required encounters: {0}"},
             {"Retorno balístico automático (1:1 ou 2:1). Sem manobras em trânsito.","Automatic ballistic return (1:1 or 2:1). No deep-space maneuvers."},
             {"Use apenas um par repetido entre os flybys, sem repetir a partida ou a chegada em seguida.","Use only one repeated flyby pair. Avoid adjacent repeats at departure or arrival."},
@@ -251,8 +272,9 @@ namespace MGA_PC.KSP
             {"Ampliar janela","Widen window"},
             {"Escolher corpos para flyby","Select flyby bodies"},
             {"Mapa de partidas diretas","Direct departure map"},
+            {"Manobras em trânsito (DSM) • até uma por rota ressonante","Deep space maneuvers (DSM) • up to one per resonant route"},
             {"Uma manobra em trânsito por perna","One deep space maneuver per leg"},
-            {"Várias sementes de busca","Multiple search seeds"},
+            {"Explorar mais soluções (mais lento)","Explore more solutions (slower)"},
             {"Tempo e margens automáticos","Auto timing & margins"},
             {"Partida mínima (+s)","Earliest departure (+s)"},
             {"Janela (s)","Window (s)"},
@@ -389,6 +411,7 @@ namespace MGA_PC.KSP
             {"iterações","iterations"},
             {"[COLISÃO / ABAIXO DO MÍNIMO]","[COLLISION / BELOW MINIMUM]"},
             {"mínimo seguro","safe minimum"},
+            {"Não foi possível ajustar a rota à órbita atual. Ressincronize ou busque outra rota.","Could not fit the route to the current orbit. Resynchronize or search again."},
             {"Rota inválida. Tente outra rota ou refaça a busca.","Invalid route. Try another route or search again."},
             {"Confira o mapa e os limites da rota.","Check the map and route limits."},
             {"Fora da rota planejada. Replaneje a partir da órbita atual.","Off the planned route. Replan from your current orbit."},
@@ -447,16 +470,17 @@ namespace MGA_PC.KSP
         }
         internal static string Detail(string text)
         {
+            if(text!=null && text.Contains("selectedRefit")) return T("Não foi possível ajustar a rota à órbita atual. Ressincronize ou busque outra rota.");
             if(!English || string.IsNullOrEmpty(text)) return text;
             if(text.Length<256 && Pairs.ContainsValue(text)) return text;
-            if(text.StartsWith("selectedRefit ",StringComparison.Ordinal) || text.StartsWith("[MGA_PC]",StringComparison.Ordinal)) return text;
+            if(text.StartsWith("[MGA_PC]",StringComparison.Ordinal)) return text;
             if(Pairs.TryGetValue(text,out var value)) return value;
             if(text.StartsWith("[COLISÃO",StringComparison.Ordinal))
                 return text.Replace("[COLISÃO / ABAIXO DO MÍNIMO]",T("[COLISÃO / ABAIXO DO MÍNIMO]")).Replace("mínimo seguro",T("mínimo seguro"));
             foreach(var prefix in DiagnosticPrefixes)
                 if(text.StartsWith(prefix,StringComparison.Ordinal)) return text;
             if(Secondary(text)) return T("Lua no caminho. Confira a passagem no diagnóstico.");
-            if(text.Contains("selectedRefit") || text.Contains("replaneje")) return T("Rota inválida. Tente outra rota ou refaça a busca.");
+            if(text.Contains("replaneje")) return T("Rota inválida. Tente outra rota ou refaça a busca.");
             return T("Confira o mapa e os limites da rota.");
         }
     }

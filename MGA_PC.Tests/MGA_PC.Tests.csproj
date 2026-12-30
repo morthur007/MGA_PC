@@ -12,7 +12,7 @@
 <ItemGroup><Compile Include="../MGA_PC.KSP/ViewCache.cs" Link="ViewCache.cs" /></ItemGroup>
 <ItemGroup><Compile Include="../MGA_PC.KSP/GameCalendar.cs" Link="GameCalendar.cs" /></ItemGroup>
 <ItemGroup><Compile Include="../MGA_PC.KSP/PlanningJob.cs" Link="PlanningJob.cs" /></ItemGroup>
-<PropertyGroup><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<PropertyGroup><TargetFramework>net8.0</TargetFramework><DefineConstants>$(DefineConstants);MGA_TEST</DefineConstants><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <ItemGroup><ProjectReference Include="../MGA_PC.Core/MGA_PC.Core.csproj"/></ItemGroup>
 <ItemGroup Condition="'$(NUnitLocal)'==''">
 <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1"/>
@@ -25,4 +25,4 @@
 <Target Name="OfflineTests" BeforeTargets="VSTest" DependsOnTargets="Build" Condition="'$(NUnitLocal)'!=''">
 <Exec Command="dotnet &quot;$(TargetPath)&quot;"/>
 </Target>
-</Project>
+<ItemGroup><Compile Include="../MGA_PC.KSP/Dynamic*.cs"/></ItemGroup></Project>

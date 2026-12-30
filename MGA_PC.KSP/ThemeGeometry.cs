@@ -8,6 +8,12 @@ namespace MGA_PC.KSP
     {
         public const int Width = 557, Height = 669, FlybyLimit = Search.OrderedSearch.MaxFlybys;
         public const string Automatic = "auto";
+        public static double NonNegative(string text)
+        {
+            if (!double.TryParse(text?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double n)
+                || !(n >= 0) || double.IsInfinity(n)) throw new FormatException();
+            return n;
+        }
         public static int Legs(string saved) => int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
             ? Math.Min(FlybyLimit + 1, Math.Max(1, n)) : 3;
         public static readonly string[] Spans = { Automatic, "short", "standard", "long" };
@@ -22,7 +28,7 @@ namespace MGA_PC.KSP
                 case "short": return automatic * .1875;
                 case "standard": return automatic * .75;
                 case "long": return automatic * 2.25;
-                default: return double.Parse(width.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+                default: return NonNegative(width);
             }
         }
         public static bool Warn(int legs) => legs == FlybyLimit + 1;

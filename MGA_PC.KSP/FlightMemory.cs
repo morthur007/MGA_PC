@@ -17,6 +17,7 @@ namespace MGA_PC.KSP
         public int tab = 0, selected = 0, to = 0, capture = 1;
         public bool keep = false, autoDump = false, earth = false, tcm = false, open = false, multi = true, dsm = false, grid = false, verified = false;
         // Optional UI payload. Existing saves default to compact mode.
+        public bool timedSearch;
         public bool positioned, minimized, expanded, wide, clean, customVia, previewMoon;
         public float windowX, windowY;
         public int order;
@@ -37,6 +38,8 @@ namespace MGA_PC.KSP
             a?.departure?.epochs != null && b?.departure?.epochs != null &&
             a.departure.sequence != null && b.departure.sequence != null &&
             a.resonantPair == b.resonantPair && a.returnYears == b.returnYears &&
+            (a.returnArc==null ? b.returnArc==null : b.returnArc!=null && a.returnArc.SequenceEqual(b.returnArc)) &&
+            a.searchVersion==b.searchVersion &&
             a.returnBranch == b.returnBranch && a.returnSeed == b.returnSeed &&
             a.plane.strategy == b.plane.strategy && a.plane.aim == b.plane.aim &&
             a.plane.branch == b.plane.branch && a.plane.approach == b.plane.approach &&

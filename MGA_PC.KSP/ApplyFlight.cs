@@ -7,6 +7,7 @@ namespace MGA_PC.KSP
 {
     public sealed partial class FlightHarness
     {
+        FlightPlan synchronizationOffer, synchronizationRequest;
         sealed class ApplyFlight : IApplyFlight
         {
             readonly FlightHarness owner;
@@ -50,7 +51,32 @@ namespace MGA_PC.KSP
                     b != null && b.orbit != null && b.referenceBody != null && b.referenceBody.bodyName == seq.Last().Name && b != b.referenceBody)
                     .Select(b => KspBodySnapshot.Capture(b, epoch)).ToArray();
                 long start = Search.SearchPerf.Now;
-                var revised = Search.SelectedRoute.Refit(plan, seq, frozen, children, line => Debug.Log("[MGA_PC] " + line));
+                bool retry=owner.synchronizationRequest==plan;
+                owner.synchronizationRequest=owner.synchronizationOffer=null;
+                var tree=new Search.Hierarchy();
+                foreach(var b in FlightGlobals.Bodies){
+                    if(b==null||b.orbit==null||b.referenceBody==null||b.referenceBody==b)continue;
+                    var parent=b.referenceBody.bodyName;
+                    if(parent==plan.departure.parent||plan.departure.sequence.Contains(parent))
+                        tree.Add(parent,KspBodySnapshot.Capture(b,epoch));
+                }
+                var d=plan.departure;
+                double dr=double.NaN,dv=double.NaN;
+                if(KeplerPropagator.Propagate(frozen,seq[0].Mu,d.ut-epoch,out var projected)==SolverStatus.Success){
+                    dr=(projected.R-EjectionPlan.Read(d.position)).Norm;
+                    dv=(projected.V-EjectionPlan.Read(d.velocity)).Norm;
+                }
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] refit version={plan.searchVersion} phase={plan.searchPhase} seed={plan.returnSeed} launchDr={dr:R} launchDv={dv:R} sync={retry} r=({frozen.R.X:R},{frozen.R.Y:R},{frozen.R.Z:R}) v=({frozen.V.X:R},{frozen.V.Y:R},{frozen.V.Z:R})"));
+                FlightPlan revised;
+                try{
+                    revised=Search.SelectedRoute.Refit(plan,seq,frozen,children,line=>Debug.Log("[MGA_PC] "+line),retry,tree);
+                }catch(Search.RefitFailure e) when(!retry && e.Field=="Moon.Brake" && plan.resonantPair>0 && (dr>1||dv>1e-5)){
+                    owner.synchronizationOffer=plan;
+                    throw;
+                }
+                if(retry && revised.departure.total>plan.departure.total+1)
+                    throw new InvalidOperationException(MgaLoc.T("A ressincronização aumentou o custo. Replaneje antes de aplicar."));
+                Debug.Log(FormattableString.Invariant($"[MGA_PC] verified version={revised.searchVersion} seed={revised.returnSeed} total={revised.departure.total:R} launch={revised.departure.ut:R} lunarUT={revised.Brake?.EntryUT:R}"));
                 owner.refit = Json.Number(revised.gateCResidual);
                 Debug.Log(FormattableString.Invariant($"[MGA_PC] selectedRefit residual={revised.gateCResidual:R} refitMs={Search.SearchPerf.Ms(Search.SearchPerf.Now - start):F2}"));
                 return revised;

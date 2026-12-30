@@ -1,5 +1,10 @@
 # Architecture
 
+## Progressive search in 1.0
+
+See [Technical](Technical.md) for the progressive path. PlanningJob.Stream owns cancellation, snapshots and the initial work group. DynamicMix schedules bounded logical batches across a shared concurrency budget. DynamicBoard prepares views in the background. StreamingPanel checks the owner and pinned selection before swapping the prepared view. Timed and ordered searches retain the earlier entry point. Historical timings in PERFORMANCE.md predate this scheduler.
+
+
 ## Boundaries
 
 | Project | Responsibility |
