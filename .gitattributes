@@ -1,2 +1,5 @@
 * text=auto eol=lf
 *.sln text eol=crlf
+
+# Match the original SHA256 manifests of the frozen numerical references.
+benchmarks/Lunar*/frozen/* text eol=crlf
