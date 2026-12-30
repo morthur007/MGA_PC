@@ -1,0 +1,75 @@
+original Duna 0 stock Kerbin-Jool-Eeloo-Jool-Duna
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5780.2924256135493 42 80696103.932296932
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5777.83911068526 43 80698778.63656643
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5773.4258724166848 44 80652885.646524474
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5981.2173340662039 45 82242634.795421869
+original Duna 2160000 stock Kerbin-Jool-Eeloo-Jool-Duna
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5776.2726015567714 42 80696468.382966131
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5776.7479773669756 43 80699847.7968032
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5779.3062074344971 44 80706703.774452284
+ORIGINAL Kerbin-Jool-Eeloo-Jool-Duna 5969.8399184871832 45 80754029.313842237
+original Jool 0 stock Kerbin-Duna-Eeloo-Dres-Jool
+ORIGINAL Kerbin-Duna-Eeloo-Dres-Jool 8546.03919909516 42 135466315.14035985
+ORIGINAL Kerbin-Duna-Eeloo-Dres-Jool 11544.048016466411 43 136687941.18794745
+ORIGINAL Kerbin-Duna-Eeloo-Dres-Jool 9597.2037834439816 44 132644024.53654435
+ORIGINAL Kerbin-Duna-Eeloo-Dres-Jool 11270.102382407353 45 140024351.4408848
+inspect Jool 0 stock 120000000 Kerbin-Duna-Eeloo-Dres-Jool 1
+L Kerbin-Duna-Eeloo-Dres-Jool Infinity 0.0 0
+inspect Jool 0 stock 120000000 Kerbin-Duna-Eeloo-Dres-Jool 5
+L Kerbin-Duna-Eeloo-Dres-Jool 5795.4366317951262 119683678.3 0
+inspect Jool 0 stock 120000000 Kerbin-Duna-Eeloo-Dres-Jool 180
+L Kerbin-Duna-Eeloo-Dres-Jool 1692.1288044340165 115081906.0 0
+inspect Jool 0 stock 240000000 Kerbin-Duna-Eeloo-Dres-Jool 1
+L Kerbin-Duna-Eeloo-Dres-Jool 5940.0803049463648 152773856.9 0
+inspect Jool 0 stock 240000000 Kerbin-Duna-Eeloo-Dres-Jool 5
+L Kerbin-Duna-Eeloo-Dres-Jool 2795.5795647694958 149311446.6 0
+inspect Jool 0 stock 240000000 Kerbin-Duna-Eeloo-Dres-Jool 180
+L Kerbin-Duna-Eeloo-Dres-Jool 1541.3918563274335 167412622.1 0
+inspect Jool 0 stock 480000000 Kerbin-Duna-Eeloo-Dres-Jool 1
+L Kerbin-Duna-Eeloo-Dres-Jool 5940.0803049463648 152773856.9 0
+inspect Jool 0 stock 480000000 Kerbin-Duna-Eeloo-Dres-Jool 5
+L Kerbin-Duna-Eeloo-Dres-Jool 2795.5795647694958 149311446.6 0
+inspect Jool 0 stock 480000000 Kerbin-Duna-Eeloo-Dres-Jool 180
+L Kerbin-Duna-Eeloo-Dres-Jool 1541.3918563274335 167412622.1 0
+inspect Duna 0 stock 120000000 Kerbin-Jool-Eeloo-Jool-Duna 1
+L Kerbin-Jool-Eeloo-Jool-Duna Infinity 0.0 0
+inspect Duna 0 stock 120000000 Kerbin-Jool-Eeloo-Jool-Duna 5
+L Kerbin-Jool-Eeloo-Jool-Duna Infinity 0.0 0
+inspect Duna 0 stock 120000000 Kerbin-Jool-Eeloo-Jool-Duna 180
+L Kerbin-Jool-Eeloo-Jool-Duna 4535.22266929149 79471775.5 0
+inspect Duna 0 stock 120000000 Kerbin-Jool-Jool-Duna 1
+L Kerbin-Jool-Jool-Duna Infinity 0.0 1
+inspect Duna 0 stock 120000000 Kerbin-Jool-Jool-Duna 5
+L Kerbin-Jool-Jool-Duna Infinity 0.0 1
+inspect Duna 0 stock 120000000 Kerbin-Jool-Jool-Duna 180
+L Kerbin-Jool-Jool-Duna Infinity 0.0 1
+inspect Duna 0 stock 240000000 Kerbin-Jool-Jool-Duna 1
+L Kerbin-Jool-Jool-Duna 2942.9767706731536 171627801.9 1
+inspect Duna 0 stock 240000000 Kerbin-Jool-Jool-Duna 5
+L Kerbin-Jool-Jool-Duna 2942.9767706731536 171627801.9 1
+inspect Duna 0 stock 240000000 Kerbin-Jool-Jool-Duna 180
+L Kerbin-Jool-Jool-Duna 2942.9767706731536 171627801.9 1
+inspect Jool 0 opm 960000000 Kerbin-Neidon-Sarnus-Sarnus-Jool 1
+L Kerbin-Neidon-Sarnus-Sarnus-Jool 3675.2652920910214 923298654.1 1
+inspect Jool 0 opm 960000000 Kerbin-Neidon-Sarnus-Sarnus-Jool 5
+L Kerbin-Neidon-Sarnus-Sarnus-Jool 2845.3294189326862 724396263.7 1
+inspect Jool 0 opm 960000000 Kerbin-Neidon-Sarnus-Sarnus-Jool 180
+L Kerbin-Neidon-Sarnus-Sarnus-Jool 2845.3294189326862 724396263.7 1
+inspect Jool 0 opm 1920000000 Kerbin-Neidon-Sarnus-Sarnus-Jool 1
+L Kerbin-Neidon-Sarnus-Sarnus-Jool 2767.8985818480087 1064129194.0 2
+inspect Jool 0 opm 1920000000 Kerbin-Neidon-Sarnus-Sarnus-Jool 5
+L Kerbin-Neidon-Sarnus-Sarnus-Jool 2734.9979021162071 1041651229.8 2
+inspect Jool 0 opm 1920000000 Kerbin-Neidon-Sarnus-Sarnus-Jool 180
+L Kerbin-Neidon-Sarnus-Sarnus-Jool 2734.9979021162071 1041651229.8 2
+inspect Jool 0 opm 960000000 Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 1
+L Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool Infinity 0.0 1
+inspect Jool 0 opm 960000000 Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 5
+L Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool Infinity 0.0 1
+inspect Jool 0 opm 960000000 Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 180
+L Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 3527.1457601877078 947568769.0 1
+inspect Jool 0 opm 1920000000 Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 1
+L Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 3014.3969958808543 1575312378.0 1
+inspect Jool 0 opm 1920000000 Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 5
+L Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 3014.3969958808543 1575312378.0 1
+inspect Jool 0 opm 1920000000 Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 180
+L Kerbin-Sarnus-Sarnus-Plock-Sarnus-Jool 2884.1357391313663 1029335512.9 1

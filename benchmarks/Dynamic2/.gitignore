@@ -1,0 +1,10 @@
+/build/
+/original/
+/*/bin/
+/*/obj/
+/obj/
+/probe/
+/MGA_PC.Tests/
+/MGA_PC.Cli/
+/baseline/
+/runner/

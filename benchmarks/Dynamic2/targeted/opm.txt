@@ -1,0 +1,7 @@
+Kerbin-Eve-Eve-Kerbin-Jool-Neidon C.23.2097.0 2605.522358283431 Thatmo
+Kerbin-Eve-Kerbin-Jool-Sarnus-Neidon D.5.47.1 2724.6467384819084 Thatmo
+Kerbin-Duna-Eve-Jool-Neidon D.5.47.3 2758.9655290138317 Thatmo
+Kerbin-Eve-Kerbin-Jool-Neidon B.0.42.0 2761.001231289905 Thatmo
+Kerbin-Duna-Eve-Jool-Urlum-Neidon C.4.46.2 2884.9793842447366 Thatmo
+Kerbin-Eve-Kerbin-Jool-Urlum-Neidon C.4.46.1 3059.6913168729343 -
+Kerbin-Eve-Kerbin-Jool-Jool-Neidon D.32.4138.0 2923.813323745354 -

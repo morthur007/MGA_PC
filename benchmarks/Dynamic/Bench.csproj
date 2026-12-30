@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><AssemblyName>Flight</AssemblyName><TargetFramework>net472</TargetFramework><LangVersion>latest</LangVersion><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+<ItemGroup><ProjectReference Include="MGA_PC.Core/MGA_PC.Core.csproj"/>
+<Compile Include="MGA_PC.KSP/PlanningJob.cs;MGA_PC.KSP/Presentation.cs;MGA_PC.KSP/GameCalendar.cs;MGA_PC.KSP/MgaLoc.cs;../LegDP/Input.cs;../LegDP/Opm.cs;Program.cs;MGA_PC.KSP/Dynamic*.cs;Bench*.cs"/></ItemGroup></Project>

@@ -1,0 +1,15 @@
+/out/
+/study/
+/gcprobe.dll
+/MeasuredBrake.cs
+/PlanningJob.cs
+/control/
+/allocbin/
+/allocation.dll
+/AuditLambert.cs
+/AuditRoot.cs
+/AuditFind.cs
+/finalbin/
+
+/Probe/*.cs
+/bin*/

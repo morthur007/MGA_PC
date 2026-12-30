@@ -1,0 +1,6 @@
+Kerbin-Eve-Kerbin-Kerbin-Jool A.3.45.2 1403.6937584444408 Laythe
+Kerbin-Duna-Kerbin-Jool A.0.42.0 1796.1288213483365 Laythe
+Kerbin-Eve-Kerbin-Eve-Eve-Jool D.33.4139.3 2144.3893557102992 Laythe
+Kerbin-Eve-Eve-Kerbin-Jool A.10.1068.1 2221.488366949339 Laythe
+Kerbin-Eve-Kerbin-Eve-Kerbin-Jool D.5.47.0 2263.0451142472925 Laythe
+Kerbin-Duna-Kerbin-Duna-Kerbin-Jool D.5.47.0 4155.135605033077 -

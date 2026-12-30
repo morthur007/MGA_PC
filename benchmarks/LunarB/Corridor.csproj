@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><AssemblyName>Flight</AssemblyName><TargetFramework>net472</TargetFramework><LangVersion>latest</LangVersion><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup><Compile Remove="Probe/**/*.cs"/><ProjectReference Include="Probe/Core.csproj" />
+<Compile Include="../../MGA_PC.KSP/MgaLoc.cs" /><Compile Include="../LegDP/Program.cs;../LegDP/Input.cs;../LegDP/Opm.cs" /></ItemGroup><ItemGroup Condition="'$(LocalProfile)' == 'true'"><Compile Remove="Local.cs"/><Compile Include="ProfileLocal.txt"/></ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+case,revision,advanced,differentFinalVersions,bestTime,phase,path,dv,version
+j0,controle,0,0,11.298710,A,Kerbin-Eve-Kerbin-Kerbin-Jool,1408.7340714700904,A.7.49.0
+j0,final,0,0,21.657328,A,Kerbin-Eve-Kerbin-Kerbin-Jool,1408.7340714700904,A.7.49.0
+j100,controle,0,0,21.858705,A,Kerbin-Eve-Kerbin-Kerbin-Jool,1403.6937584444408,A.3.45.2
+j100,final,0,0,18.146966,A,Kerbin-Eve-Kerbin-Kerbin-Jool,1403.6937584444408,A.3.45.2
+moho,controle,0,0,9.602491,A,Kerbin-Eve-Eve-Moho,2820.1809647019982,A.15.1073.1
+moho,final,0,0,11.341553,A,Kerbin-Eve-Eve-Moho,2820.1809647019982,A.15.1073.1
+duna,controle,0,0,0.323621,A,Kerbin-Duna,1555.0903193357105,A.0.43.5
+duna,final,0,0,0.449691,A,Kerbin-Duna,1555.0903193357105,A.0.43.5
+opm,controle,0,0,294.530371,C,Kerbin-Eve-Eve-Kerbin-Jool-Neidon,2605.522358283431,C.23.2097.0
+opm,final,60,0,44.737483,B,Kerbin-Eve-Eve-Kerbin-Jool-Neidon,2605.522358283431,C.23.2097.0
+j200,controle,0,0,13.273075,A,Kerbin-Eve-Kerbin-Kerbin-Jool,1413.2250472838823,A.1.43.0
+j200,final,0,0,19.893305,A,Kerbin-Eve-Kerbin-Kerbin-Jool,1413.2250472838823,A.1.43.0

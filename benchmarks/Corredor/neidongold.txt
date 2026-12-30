@@ -1,0 +1,107 @@
+﻿START 25083904 25083904 17518592
+﻿GOLD 1672/1672
+G Kerbin-Eve-Eve-Kerbin-Jool-Neidon 2605.522358283431 2 2097 Thatmo 0
+G Kerbin-Jool-Jool-Urlum-Plock-Neidon 2926.264478304126 2 2095 Thatmo 0
+B Kerbin-Jool-Sarnus-Jool-Sarnus-Neidon 2931.7704975223442 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Sarnus-Neidon 2931.7863242493249 1 42 Thatmo 0
+G Kerbin-Jool-Plock-Sarnus-Sarnus-Neidon 2955.0888876044896 1 3119 Thatmo 0
+G Kerbin-Jool-Sarnus-Jool-Jool-Neidon 2960.6848342685903 1 3119 Thatmo 0
+B Kerbin-Jool-Urlum-Neidon 2966.0612803581421 0 0 Thatmo 0
+G Kerbin-Jool-Urlum-Sarnus-Sarnus-Neidon 2966.9339257971469 1 2096 Thatmo 0
+B Kerbin-Jool-Neidon 2971.5965162418079 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Urlum-Jool-Neidon 2974.0674397282228 2 45 Thatmo 0
+G Kerbin-Jool-Jool-Plock-Sarnus-Neidon 2975.6568873399729 2 3116 Thatmo 0
+G Kerbin-Jool-Jool-Plock-Jool-Neidon 2989.0338649648425 2 1070 Thatmo 0
+G Kerbin-Jool-Sarnus-Sarnus-Jool-Neidon 2996.7818153543517 1 1073 Thatmo 0
+G Kerbin-Jool-Jool-Urlum-Sarnus-Neidon 3005.497037006141 2 1066 Thatmo 0
+G Kerbin-Duna-Jool-Jool-Sarnus-Neidon 3011.0365884981948 1 46 Thatmo 0
+B Kerbin-Jool-Sarnus-Jool-Urlum-Neidon 3019.2032938442781 0 0 Thatmo 0
+B Kerbin-Jool-Sarnus-Jool-Neidon 3023.9143635372734 0 0 Thatmo 0
+G Kerbin-Jool-Kerbin-Sarnus-Sarnus-Neidon 3052.3332178283408 1 46 Thatmo 0
+G Kerbin-Jool-Jool-Eve-Urlum-Neidon 3072.0550424121147 1 2090 Thatmo 0
+G Kerbin-Jool-Kerbin-Jool-Jool-Neidon 3073.6184606250758 2 3118 Thatmo 0
+G Kerbin-Jool-Jool-Kerbin-Urlum-Neidon 3079.5098949637904 1 2094 Thatmo 0
+B Kerbin-Jool-Sarnus-Neidon 3082.2074262290262 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Eve-Jool-Neidon 3100.4859264516608 2 3118 Thatmo 0
+B Kerbin-Jool-Duna-Jool-Neidon 3102.4847244062266 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Neidon 3110.297270322952 1 48 Thatmo 0
+B Kerbin-Jool-Dres-Jool-Neidon 3114.7828774519385 0 0 Thatmo 0
+B Kerbin-Jool-Urlum-Jool-Neidon 3117.5542236301981 0 0 Thatmo 0
+B Kerbin-Jool-Sarnus-Urlum-Sarnus-Neidon 3126.6016406426365 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Plock-Neidon 3134.8241346277446 1 48 Thatmo 0
+B Kerbin-Jool-Urlum-Sarnus-Neidon 3141.3693641322766 0 0  0
+G Kerbin-Jool-Jool-Kerbin-Jool-Neidon 3155.29577253796 2 3118  0
+G Kerbin-Jool-Jool-Plock-Urlum-Neidon 3181.849349284872 1 42  0
+B Kerbin-Jool-Sarnus-Urlum-Jool-Neidon 3186.7369983476474 0 0 Thatmo 0
+B Kerbin-Jool-Urlum-Jool-Sarnus-Neidon 3194.6626796986839 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Eve-Neidon 3201.0175478799219 2 1066 Thatmo 0
+B Kerbin-Jool-Sarnus-Urlum-Plock-Neidon 3226.1702759877994 0 0 Thatmo 0
+B Kerbin-Jool-Plock-Neidon 3235.7469906891861 0 0 Thatmo 0
+B Kerbin-Duna-Jool-Sarnus-Jool-Neidon 3241.1861450226329 0 0 Thatmo 0
+G Kerbin-Jool-Jool-Kerbin-Neidon 3241.6911194545714 2 2095  0
+B Kerbin-Jool-Kerbin-Jool-Neidon 3253.4443305373925 0 0  0
+B Kerbin-Jool-Kerbin-Neidon 3257.1114257983982 0 0  0
+B Kerbin-Jool-Sarnus-Plock-Neidon 3277.4116256566826 0 0 Thatmo 0
+B Kerbin-Jool-Eve-Neidon 3307.7824153340543 0 0  0
+G Kerbin-Sarnus-Urlum-Urlum-Neidon 3325.1682388214972 1 2096 Thatmo 0
+G Kerbin-Jool-Jool-Urlum-Duna-Neidon 3328.9328120854047 1 46  0
+G Kerbin-Sarnus-Sarnus-Plock-Sarnus-Neidon 3343.2579176925974 2 1066 Thatmo 0
+G Kerbin-Duna-Jool-Jool-Plock-Neidon 3374.5393060900551 1 2094 Thatmo 0
+B Kerbin-Sarnus-Neidon 3391.7200979447025 0 0 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Urlum-Neidon 3402.0674838272303 1 3115 Thatmo 0
+B Kerbin-Jool-Sarnus-Urlum-Neidon 3413.503535966096 0 0 Thatmo 0
+B Kerbin-Sarnus-Urlum-Neidon 3427.9862599632843 0 0 Thatmo 0
+B Kerbin-Jool-Urlum-Plock-Neidon 3430.1235229360636 0 0 Thatmo 0
+G Kerbin-Sarnus-Jool-Jool-Sarnus-Neidon 3462.865067725455 2 1068 Thatmo 0
+G Kerbin-Jool-Sarnus-Sarnus-Kerbin-Neidon 3463.102134738413 2 47  0
+G Kerbin-Sarnus-Jool-Jool-Urlum-Neidon 3471.8508425789942 1 42 Thatmo 0
+G Kerbin-Sarnus-Jool-Jool-Neidon 3484.0339897877052 2 2093 Thatmo 0
+B Kerbin-Urlum-Neidon 3485.7918324948164 0 0 Thatmo 0
+G Kerbin-Urlum-Plock-Sarnus-Sarnus-Neidon 3486.39578106548 1 3119 Thatmo 0
+G Kerbin-Duna-Jool-Jool-Eve-Neidon 3486.5818387775544 2 3120 Thatmo 0
+G Kerbin-Urlum-Jool-Jool-Urlum-Neidon 3493.3060991937782 1 1073 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Eve-Jool-Neidon 3501.2381746603883 1 44 Thatmo 0
+G Kerbin-Sarnus-Plock-Jool-Jool-Neidon 3506.1938733749421 1 42 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Kerbin-Jool-Neidon 3511.4298190902036 1 3117 Thatmo 0
+G Kerbin-Urlum-Sarnus-Sarnus-Neidon 3524.5235729656642 1 1067 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Urlum-Jool-Neidon 3527.9576229315894 1 42 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Urlum-Sarnus-Neidon 3551.1831721056319 1 2090 Thatmo 0
+G Kerbin-Sarnus-Eve-Jool-Jool-Neidon 3555.7699740342605 2 1068  0
+G Kerbin-Urlum-Jool-Sarnus-Sarnus-Neidon 3559.2996684967629 2 49 Thatmo 0
+G Kerbin-Urlum-Sarnus-Sarnus-Urlum-Neidon 3564.4670877428512 1 3117 Thatmo 0
+G Kerbin-Duna-Jool-Jool-Kerbin-Neidon 3564.7702556499107 2 2097 Thatmo 0
+G Kerbin-Sarnus-Jool-Sarnus-Sarnus-Neidon 3593.9966156178143 1 42  0
+G Kerbin-Urlum-Kerbin-Jool-Jool-Neidon 3597.9250874055683 1 48 Thatmo 0
+G Kerbin-Sarnus-Dres-Jool-Jool-Neidon 3613.1212324810017 1 44 Thatmo 0
+B Kerbin-Sarnus-Jool-Neidon 3656.1902214982288 0 0  0
+G Kerbin-Urlum-Jool-Jool-Neidon 3660.338670697181 2 2093 Thatmo 0
+G Kerbin-Sarnus-Urlum-Jool-Jool-Neidon 3669.0861841206961 2 2097 Thatmo 0
+G Kerbin-Plock-Sarnus-Sarnus-Neidon 3735.3359048138609 1 44 Thatmo 0
+G Kerbin-Urlum-Sarnus-Sarnus-Kerbin-Neidon 3769.4189569253922 1 1071 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Urlum-Eve-Neidon 3779.7333325530508 1 44 Thatmo 0
+G Kerbin-Urlum-Jool-Jool-Eve-Neidon 3786.9879390397991 1 1067 Thatmo 0
+G Kerbin-Urlum-Eve-Jool-Jool-Neidon 3812.0372133835003 1 1073 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Jool-Plock-Neidon 3817.2836950359706 1 2090 Thatmo 0
+G Kerbin-Urlum-Jool-Jool-Plock-Neidon 3828.5605114577356 2 2093 Thatmo 0
+G Kerbin-Sarnus-Sarnus-Kerbin-Sarnus-Neidon 3850.4328490378184 1 2094  0
+B Kerbin-Neidon 3860.0750517094307 0 0  0
+B Kerbin-Plock-Neidon 4048.6634755980112 0 0 Thatmo 0
+B Kerbin-Jool-Duna-Neidon 4156.83509774411 0 0  0
+G Kerbin-Sarnus-Duna-Sarnus-Sarnus-Neidon 4193.4119624860359 2 43 Thatmo 0
+B Kerbin-Duna-Jool-Sarnus-Neidon 4262.4036280124219 0 0 Thatmo 0
+B Kerbin-Jool-Dres-Jool-Sarnus-Neidon 4311.5214407790681 0 0 Thatmo 0
+B Kerbin-Jool-Sarnus-Duna-Jool-Neidon 4421.98426118239 0 0  0
+B Kerbin-Jool-Sarnus-Dres-Jool-Neidon 4544.6013443644315 0 0  0
+B Kerbin-Eve-Neidon 4719.1468939451 0 0 Thatmo 0
+G Kerbin-Plock-Kerbin-Sarnus-Sarnus-Neidon 4844.4931811565748 2 43 Thatmo 0
+B Kerbin-Duna-Neidon 6115.44852803173 0 0  0
+B Kerbin-Dres-Jool-Neidon 7526.65961176416 0 0 Thatmo 0
+B Kerbin-Dres-Jool-Sarnus-Jool-Neidon 7535.2500643971416 0 0  0
+B Kerbin-Dres-Sarnus-Neidon 7582.248276632231 0 0  0
+G Kerbin-Dres-Eve-Jool-Jool-Neidon 7739.8639454514969 2 43 Thatmo 0
+G Kerbin-Duna-Urlum-Sarnus-Sarnus-Neidon 7755.3908029422892 1 42 Thatmo 0
+B Kerbin-Moho-Neidon 7861.56217266935 0 0  0
+B Kerbin-Dres-Sarnus-Jool-Neidon 7933.0613493935907 0 0 Thatmo 0
+B Kerbin-Dres-Jool-Sarnus-Neidon 7965.6172312075923 0 0  0
+B Kerbin-Dres-Neidon 8672.0636715639721 0 0  0
+END 59305984 47251456 66363392

@@ -1,0 +1,11 @@
+seed,ratio,pointCost,status,reason,iterations,disposition
+49,2,2810.6394858896574,NonConvergence,step,2,no anchor
+49,2,2810.8504549065306,NonConvergence,step,2,no anchor
+49,2,2812.919212788005,NonConvergence,step,1,no anchor
+49,2,2820.0834714089247,NonConvergence,step,3,no anchor
+49,2,2835.399447395862,NonConvergence,step,2,no anchor
+49,2,2838.658517947336,NonConvergence,step,1,no anchor
+49,2,2896.8335434807404,NonConvergence,limit,23,no anchor
+49,2,2947.5576003015067,NonConvergence,step,2,no anchor
+49,2,2947.704565202741,NonConvergence,step,5,no anchor
+49,2,3001.8896881636665,NonConvergence,step,1,no anchor

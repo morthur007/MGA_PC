@@ -1,0 +1,69 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MGA_PC · Busca dinâmica</title>
+<style>
+body{font:16px/1.48 system-ui;background:#121b26;color:#edf3f7;margin:0}
+main{max-width:1040px;margin:auto;padding:30px 4%}
+h1{font-size:clamp(22px,5vw,34px);margin:8px 0 16px}h2{font-size:19px;margin-top:28px}small,p{color:#b2c3d1}
+nav{display:flex;gap:7px;flex-wrap:wrap}
+button{background:#203244;border:1px solid #506376;color:#eff9ff;padding:9px 13px;border-radius:5px;font:inherit;cursor:pointer}
+button:hover{border-color:#7fd6cb}button[aria-pressed=true]{background:#89e5d4;color:#10252c}
+input{width:100%;accent-color:#89e5d4;margin:16px 0}
+div{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px;text-align:right;border-bottom:1px solid #364653;white-space:nowrap}
+th{font-size:13px;color:#b2c3d1}th:first-child,td:first-child,td.route{text-align:left}
+strong,output{color:#89e5d4}section{padding:16px;background:#192937;margin-top:20px;border-radius:8px}
+caption{text-align:left;font-size:14px;color:#b2c3d1}summary{cursor:pointer;margin-top:15px}details div{max-height:400px}
+</style>
+<main>
+<small>MGA_PC &nbsp; / &nbsp; EXPERIMENTO ISOLADO &nbsp; / &nbsp; 8 TRABALHADORES</small>
+<h1>Quando as melhores rotas apareceram?</h1>
+<nav id="cases"></nav>
+<p id="summary"></p>
+<section><strong id="phase"></strong><input aria-label="Instante da busca em segundos" id="clock" type="range" min="0" step="0.01">
+<nav id="cuts"></nav>
+<div id="ranking"></div></section>
+<h2>Comparação por posição · Δv total em m/s</h2>
+<div id="positions"></div>
+<p>O controle usa a busca do produto com 10 s. Os demais tempos contam desde o início da busca dinâmica. Após a conclusão, a tabela repete o resultado final. Cada coluna compara uma posição, que pode mudar de sequência.</p>
+<h2>Marcos da busca</h2><div id="milestones"></div>
+<h2>Fases</h2><div id="stages"></div>
+<details><summary>Histórico de publicações até o instante selecionado</summary><div id="log"></div></details>
+<p>Os dados vêm de uma execução offline por cenário. A ordem de publicação depende da conclusão dos trabalhadores. O relógio reproduz somente eventos já registrados.</p>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id),fmt=(v,d=2)=>v==null||v===""?"—":Number(v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const names={j0:"Jool",j100:"Jool +100 d",moho:"Moho",duna:"Duna",opm:"Neidon · OPM"},labels={A:"A · Rotas iniciais",B:"B · Cobertura",C:"C · Aprofundamento",D:"D · Segunda chance"};
+let run;
+function table(id,cols,rows){
+ const t=document.createElement("table");
+ for(const [i,row] of [cols,...rows].entries()){
+  const tr=t.insertRow();
+  for(const value of row){const cell=document.createElement(i?"td":"th");cell.textContent=value;if(String(value).includes("→"))cell.className="route";tr.append(cell)}
+ }
+ $(id).replaceChildren(t)
+}
+function button(id,text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;$(id).append(b);return b}
+function top(time){const map=new Map();for(const row of run.events){if(+row.seconds>time)break;map.set(row.sequence,row)}return Array.from(map.values()).sort((a,b)=>a.cost-b.cost||a.sequence.localeCompare(b.sequence)).slice(0,5)}
+function draw(t){
+ const latest=run.phases.filter(p=>+p.start<=t).pop(),rows=top(t);
+ $("phase").textContent=fmt(t)+" s · "+(t>=+run.info.total?"Busca concluída":latest?labels[latest.phase]:"Preparando");
+ table("ranking",["Posição","Sequência","Δv (m/s)","Lua","Publicada (s)","Fase"],rows.map((x,i)=>[i+1,x.sequence.split("-").join(" → "),fmt(x.cost),x.moon,fmt(x.seconds),x.phase]));
+ const events=run.events.filter(e=>+e.seconds<=t).reverse();
+ table("log",["Tempo (s)","Fase","Sequência","Versão","Anterior","Novo"],events.map(x=>[fmt(x.seconds,3),x.phase,x.sequence.split("-").join(" → "),x.version,fmt(x.previous),fmt(x.cost)]))
+}
+function select(key){
+ run=data[key];const s=run.info;
+ for(const b of $("cases").children)b.setAttribute("aria-pressed",b.textContent===names[key]);
+ $("summary").textContent=s.routes+" sequências com solução · "+fmt(s.total)+" s no total · pico incremental de "+fmt(s.peakMiB)+" MiB · "+fmt(s.cores)+" núcleos em média";
+ $("clock").max=Math.ceil(s.total*100)/100;
+ const cuts=[10,30,60,120,300,Infinity];
+ $("cuts").replaceChildren();const pos=[["Produto",...run.control.map(x=>fmt(x.dv))]];
+ cuts.forEach(t=>{const name=isFinite(t)?t+" s":"Final";button("cuts",name,()=>{$("clock").value=Math.min(t,+s.total);draw(Math.min(t,+s.total))});const a=top(t);pos.push([name,...Array.from({length:5},(_,i)=>fmt(a[i]?.cost))])});
+ table("positions",["Instante","1ª","2ª","3ª","4ª","5ª"],pos);
+ table("stages",["Fase","Sequências","Ressonantes","Início (s)","Duração (s)"],run.phases.map(p=>[labels[p.phase],p.sequences,p.resonant,fmt(p.start),fmt(p.seconds)]));
+ table("milestones",["Evento","Tempo (s)"],[["Primeira rota",s.first],["Cinco rotas",s.five],["Sequência vencedora",s.firstWinner],["Top 5 convencional do controle",s.conventionalTop5],["Top 5 completo do controle",s.productTop5],...[100,50,20,10,1].map(x=>["Até "+x+" m/s do melhor resultado",s["within"+x]]),["Melhor resultado",s.optimal]].map(([k,v])=>[k,fmt(v,3)]));
+ $("clock").value=$("clock").max;draw(+s.total)
+}
+for(const key of Object.keys(names))if(data[key])button("cases",names[key],()=>select(key));
+$("clock").oninput=e=>draw(Math.min(+e.target.value,+run.info.total));select("j0")
+</script></html>

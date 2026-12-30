@@ -1,0 +1,213 @@
+route,reference,corridor,trials,status,J,reference_rank,rank
+Kerbin-Jool-Sarnus-Jool-Sarnus-Neidon,2931.770497522344,True,3,Incidental Success Success,2964.8450377891413,1,5
+Kerbin-Jool-Urlum-Neidon,2966.061280358142,True,3,Success Success Success,3022.7398242194886,2,10
+Kerbin-Jool-Neidon,2971.596516241808,True,3,Success Success Success,2978.985267749004,3,6
+Kerbin-Jool-Sarnus-Jool-Urlum-Neidon,3019.203293844278,False,0,,,4,
+Kerbin-Jool-Sarnus-Jool-Neidon,3023.9143635372734,True,3,NonConvergence NonConvergence NonConvergence,,5,
+Kerbin-Jool-Sarnus-Neidon,3082.207426229026,True,3,Incidental Success Success,3046.3636444039403,6,14
+Kerbin-Jool-Duna-Jool-Neidon,3102.4847244062266,True,3,Success Incidental Incidental,3189.9353271733876,7,29
+Kerbin-Jool-Dres-Jool-Neidon,3114.7828774519385,True,3,Success Success Success,3032.8122089805124,8,13
+Kerbin-Jool-Urlum-Jool-Neidon,3117.554223630198,True,3,Incidental Success Incidental,4267.865541330397,9,142
+Kerbin-Jool-Sarnus-Urlum-Sarnus-Neidon,3126.6016406426365,False,0,,,10,
+Kerbin-Jool-Urlum-Sarnus-Neidon,3141.3693641322766,True,3,Success Incidental Success,3898.3172759065847,11,132
+Kerbin-Jool-Sarnus-Urlum-Jool-Neidon,3186.7369983476474,False,0,,,12,
+Kerbin-Jool-Urlum-Jool-Sarnus-Neidon,3194.662679698684,True,1,NonConvergence,,13,
+Kerbin-Jool-Sarnus-Urlum-Plock-Neidon,3226.1702759877994,False,0,,,14,
+Kerbin-Jool-Plock-Neidon,3235.746990689186,False,0,,,15,
+Kerbin-Duna-Jool-Sarnus-Jool-Neidon,3241.186145022633,True,3,NonConvergence Success NonConvergence,3769.4573130785716,16,117
+Kerbin-Jool-Kerbin-Jool-Neidon,3253.4443305373925,True,3,Success Success Success,3061.2496588168806,17,16
+Kerbin-Jool-Kerbin-Neidon,3257.111425798398,True,3,Success Incidental Success,3536.3152559770347,18,79
+Kerbin-Jool-Sarnus-Plock-Neidon,3277.4116256566826,False,0,,,19,
+Kerbin-Jool-Eve-Neidon,3307.7824153340543,True,3,Success Success Success,3301.249995648964,20,44
+Kerbin-Sarnus-Neidon,3391.7200979447025,True,3,Success Success Incidental,3427.204853082723,21,60
+Kerbin-Jool-Sarnus-Urlum-Neidon,3413.503535966096,False,0,,,22,
+Kerbin-Sarnus-Urlum-Neidon,3427.9862599632843,True,2,Incidental Incidental,,23,
+Kerbin-Jool-Urlum-Plock-Neidon,3430.1235229360636,False,0,,,24,
+Kerbin-Urlum-Neidon,3485.7918324948164,True,3,Success Success Success,3480.45109011436,25,69
+Kerbin-Sarnus-Jool-Neidon,3656.1902214982288,True,3,NonConvergence NonConvergence Success,3634.555759411847,26,96
+Kerbin-Neidon,3860.0750517094307,True,3,Incidental Incidental Success,3838.7303780647544,27,125
+Kerbin-Plock-Neidon,4048.6634755980112,False,0,,,28,
+Kerbin-Jool-Duna-Neidon,4156.83509774411,False,0,,,29,
+Kerbin-Duna-Jool-Sarnus-Neidon,4262.403628012422,False,0,,,30,
+Kerbin-Jool-Dres-Jool-Sarnus-Neidon,4311.521440779068,True,3,NonConvergence NonConvergence NonConvergence,,31,
+Kerbin-Jool-Sarnus-Duna-Jool-Neidon,4421.98426118239,True,3,Success Success Success,3867.9513075368627,32,128
+Kerbin-Jool-Sarnus-Dres-Jool-Neidon,4544.6013443644315,False,0,,,33,
+Kerbin-Eve-Neidon,4719.1468939451,False,0,,,34,
+Kerbin-Duna-Neidon,6115.44852803173,False,0,,,35,
+Kerbin-Dres-Jool-Neidon,7526.65961176416,False,0,,,36,
+Kerbin-Dres-Jool-Sarnus-Jool-Neidon,7535.250064397142,False,0,,,37,
+Kerbin-Dres-Sarnus-Neidon,7582.248276632231,False,0,,,38,
+Kerbin-Moho-Neidon,7861.56217266935,False,0,,,39,
+Kerbin-Dres-Sarnus-Jool-Neidon,7933.061349393591,False,0,,,40,
+Kerbin-Dres-Jool-Sarnus-Neidon,7965.617231207592,False,0,,,41,
+Kerbin-Dres-Neidon,8672.063671563972,False,0,,,42,
+Kerbin-Eve-Kerbin-Eve-Jool-Neidon,,True,3,NonConvergence NonConvergence Success,2644.2551367535243,,1
+Kerbin-Duna-Eve-Jool-Urlum-Neidon,,True,3,Incidental Incidental Success,2775.8180585658633,,2
+Kerbin-Eve-Kerbin-Jool-Sarnus-Neidon,,True,3,Incidental Success Success,2792.2640746402794,,3
+Kerbin-Duna-Eve-Jool-Neidon,,True,3,Incidental Incidental Success,2816.381254374936,,4
+Kerbin-Jool-Kerbin-Sarnus-Jool-Neidon,,True,3,Success Incidental Success,2981.723658432178,,7
+Kerbin-Eve-Jool-Eve-Sarnus-Neidon,,True,3,Success Incidental Success,2997.8513457573113,,8
+Kerbin-Duna-Kerbin-Jool-Neidon,,True,3,NonConvergence NonConvergence Success,3002.210534799864,,9
+Kerbin-Duna-Eve-Kerbin-Jool-Neidon,,True,3,Success Incidental Incidental,3027.5010065627207,,11
+Kerbin-Jool-Kerbin-Sarnus-Neidon,,True,3,Success Success Incidental,3029.8719236690677,,12
+Kerbin-Eve-Kerbin-Jool-Urlum-Neidon,,True,3,Success Incidental Incidental,3050.530142163501,,15
+Kerbin-Eve-Jool-Kerbin-Sarnus-Neidon,,True,3,Success Success Incidental,3067.6570845754227,,17
+Kerbin-Jool-Eve-Urlum-Neidon,,True,3,Success Incidental Success,3075.5293108084907,,18
+Kerbin-Jool-Kerbin-Urlum-Neidon,,True,3,Incidental Incidental Success,3098.726345428376,,19
+Kerbin-Eve-Jool-Urlum-Neidon,,True,3,Success Success Incidental,3100.2599510902633,,20
+Kerbin-Eve-Jool-Neidon,,True,3,Success Incidental Incidental,3102.338986639756,,21
+Kerbin-Duna-Kerbin-Jool-Urlum-Neidon,,True,3,Incidental Incidental Success,3111.7160806558954,,22
+Kerbin-Jool-Eve-Jool-Neidon,,True,3,Success Incidental Success,3114.4392724910776,,23
+Kerbin-Jool-Duna-Kerbin-Jool-Neidon,,True,3,Success Success Incidental,3131.5843325014594,,24
+Kerbin-Eve-Jool-Kerbin-Jool-Neidon,,True,3,Success Success Success,3133.0173885994395,,25
+Kerbin-Jool-Eve-Sarnus-Jool-Neidon,,True,3,Success Incidental Incidental,3140.003684637839,,26
+Kerbin-Jool-Urlum-Duna-Sarnus-Neidon,,True,3,Success Incidental Success,3156.972770792722,,27
+Kerbin-Eve-Jool-Eve-Jool-Neidon,,True,3,Incidental Incidental Success,3170.584678773005,,28
+Kerbin-Duna-Jool-Eve-Sarnus-Neidon,,True,3,Success Incidental Incidental,3192.1847739383043,,30
+Kerbin-Jool-Sarnus-Kerbin-Jool-Neidon,,True,3,Success Success Incidental,3196.321497270611,,31
+Kerbin-Eve-Dres-Eve-Urlum-Neidon,,True,3,Success Success NoSolution,3215.4052167763793,,32
+Kerbin-Jool-Urlum-Eve-Sarnus-Neidon,,True,3,Success Incidental Incidental,3218.9438066146363,,33
+Kerbin-Jool-Kerbin-Sarnus-Kerbin-Neidon,,True,3,Success Success Success,3226.3319266944236,,34
+Kerbin-Jool-Eve-Jool-Sarnus-Neidon,,True,3,Success Incidental Success,3235.7998127781575,,35
+Kerbin-Jool-Eve-Sarnus-Eve-Neidon,,True,3,Success Success Incidental,3252.9522412804536,,36
+Kerbin-Duna-Jool-Kerbin-Sarnus-Neidon,,True,3,Success Incidental Incidental,3254.0052010364493,,37
+Kerbin-Jool-Kerbin-Sarnus-Eve-Neidon,,True,3,Success Success Incidental,3267.670067109033,,38
+Kerbin-Jool-Kerbin-Eve-Jool-Neidon,,True,3,Success Success Success,3270.5346383170013,,39
+Kerbin-Jool-Eve-Kerbin-Sarnus-Neidon,,True,3,NoSolution Success Success,3275.799529183393,,40
+Kerbin-Eve-Kerbin-Dres-Eve-Neidon,,True,1,Success,3276.177605991942,,41
+Kerbin-Jool-Sarnus-Jool-Eve-Neidon,,True,3,Success Success Incidental,3287.5170024126696,,42
+Kerbin-Jool-Sarnus-Jool-Kerbin-Neidon,,True,3,Incidental Incidental Success,3297.5483941991424,,43
+Kerbin-Jool-Eve-Kerbin-Neidon,,True,3,Success Success Success,3308.477442814995,,45
+Kerbin-Jool-Duna-Kerbin-Sarnus-Neidon,,True,3,Success Success Incidental,3334.6939078841156,,46
+Kerbin-Jool-Eve-Urlum-Jool-Neidon,,True,3,Incidental Success Success,3364.4568431407647,,47
+Kerbin-Jool-Sarnus-Kerbin-Neidon,,True,3,Success Incidental Success,3371.4546940248783,,48
+Kerbin-Jool-Urlum-Eve-Jool-Neidon,,True,3,Incidental Success Success,3384.2919489028295,,49
+Kerbin-Eve-Jool-Sarnus-Eve-Neidon,,True,3,Success Incidental Incidental,3387.9692570159095,,50
+Kerbin-Jool-Eve-Jool-Kerbin-Neidon,,True,3,Success Success Success,3390.1845409257253,,51
+Kerbin-Eve-Jool-Dres-Jool-Neidon,,True,3,Success Incidental Success,3403.6923387642864,,52
+Kerbin-Jool-Kerbin-Jool-Duna-Neidon,,True,3,NonConvergence NonConvergence Success,3409.424962807545,,53
+Kerbin-Jool-Kerbin-Jool-Urlum-Neidon,,True,3,Incidental Success Success,3415.791171727861,,54
+Kerbin-Jool-Eve-Sarnus-Kerbin-Neidon,,True,3,Incidental Success Incidental,3419.9007304897386,,55
+Kerbin-Jool-Sarnus-Kerbin-Urlum-Neidon,,True,3,Incidental Success Success,3421.6441170197804,,56
+Kerbin-Jool-Eve-Jool-Eve-Neidon,,True,3,NoSolution Incidental Success,3422.4988477395623,,57
+Kerbin-Jool-Kerbin-Sarnus-Urlum-Neidon,,True,3,Incidental Success Incidental,3423.970650317095,,58
+Kerbin-Jool-Urlum-Jool-Kerbin-Neidon,,True,3,Success Incidental Success,3426.251697619904,,59
+Kerbin-Sarnus-Urlum-Jool-Neidon,,True,3,Incidental Success Success,3434.680596122458,,61
+Kerbin-Jool-Sarnus-Eve-Neidon,,True,3,Incidental Success Incidental,3437.0843786493933,,62
+Kerbin-Eve-Jool-Duna-Sarnus-Neidon,,True,3,Incidental Success Incidental,3437.1109109335735,,63
+Kerbin-Jool-Eve-Duna-Sarnus-Neidon,,True,3,Success Incidental Success,3453.5406730526993,,64
+Kerbin-Duna-Eve-Duna-Jool-Neidon,,True,2,NonConvergence Success,3463.5239515974567,,65
+Kerbin-Jool-Kerbin-Urlum-Jool-Neidon,,True,3,Incidental Incidental Success,3464.0063760639996,,66
+Kerbin-Jool-Duna-Sarnus-Jool-Neidon,,True,3,NonConvergence NonConvergence Success,3475.2118316104024,,67
+Kerbin-Sarnus-Eve-Jool-Neidon,,True,3,Success Incidental Success,3475.7845084345913,,68
+Kerbin-Jool-Eve-Jool-Urlum-Neidon,,True,3,Success Incidental Incidental,3480.468960327965,,70
+Kerbin-Jool-Kerbin-Jool-Eve-Neidon,,True,3,Success Incidental Incidental,3485.958760200492,,71
+Kerbin-Jool-Eve-Urlum-Eve-Neidon,,True,3,Success Success Success,3498.008975682287,,72
+Kerbin-Jool-Dres-Sarnus-Jool-Neidon,,True,3,Incidental Success Success,3498.751443416668,,73
+Kerbin-Sarnus-Kerbin-Jool-Neidon,,True,3,Success Incidental Incidental,3517.685710202578,,74
+Kerbin-Urlum-Kerbin-Jool-Neidon,,True,3,Success Success Incidental,3521.8971937413326,,75
+Kerbin-Jool-Kerbin-Jool-Kerbin-Neidon,,True,3,Incidental Success Success,3522.596106341476,,76
+Kerbin-Sarnus-Urlum-Jool-Sarnus-Neidon,,True,3,Incidental Incidental Success,3523.461307805086,,77
+Kerbin-Sarnus-Kerbin-Jool-Sarnus-Neidon,,True,3,Success Success Success,3536.033236107213,,78
+Kerbin-Jool-Urlum-Kerbin-Jool-Neidon,,True,3,Incidental Incidental Success,3537.4014673543124,,80
+Kerbin-Jool-Duna-Jool-Sarnus-Neidon,,True,3,Incidental Success Success,3537.539852213392,,81
+Kerbin-Jool-Eve-Kerbin-Jool-Neidon,,True,3,Incidental Success Incidental,3537.800883593725,,82
+Kerbin-Jool-Eve-Kerbin-Eve-Neidon,,True,3,Success Success Success,3541.969843800148,,83
+Kerbin-Duna-Eve-Jool-Kerbin-Neidon,,True,3,Success Incidental Success,3542.9801318441173,,84
+Kerbin-Eve-Dres-Eve-Sarnus-Neidon,,True,2,Success NonConvergence,3546.0867686916686,,85
+Kerbin-Urlum-Eve-Jool-Neidon,,True,3,Success Success Success,3547.49467708413,,86
+Kerbin-Urlum-Kerbin-Sarnus-Neidon,,True,3,Incidental Incidental Success,3561.6615016145665,,87
+Kerbin-Duna-Eve-Jool-Sarnus-Neidon,,True,3,Incidental Success Success,3566.753582346503,,88
+Kerbin-Jool-Sarnus-Kerbin-Eve-Neidon,,True,3,Success Incidental Incidental,3583.6683287478418,,89
+Kerbin-Eve-Jool-Eve-Neidon,,True,3,Success Success Success,3585.834139073309,,90
+Kerbin-Jool-Kerbin-Jool-Sarnus-Neidon,,True,3,Success Success Success,3588.820900455039,,91
+Kerbin-Jool-Kerbin-Eve-Sarnus-Neidon,,True,2,Incidental Success,3607.3882996027146,,92
+Kerbin-Duna-Jool-Kerbin-Jool-Neidon,,True,1,Success,3609.921312763929,,93
+Kerbin-Sarnus-Eve-Urlum-Neidon,,True,1,Success,3620.330357804407,,94
+Kerbin-Sarnus-Jool-Sarnus-Neidon,,True,2,Success Success,3624.30748164556,,95
+Kerbin-Jool-Kerbin-Sarnus-Duna-Neidon,,True,3,NonConvergence Success NonConvergence,3639.6948051769614,,97
+Kerbin-Jool-Sarnus-Eve-Jool-Neidon,,True,3,Success Incidental Incidental,3653.6758491694995,,98
+Kerbin-Duna-Eve-Kerbin-Urlum-Neidon,,True,2,Incidental Success,3663.3621005465334,,99
+Kerbin-Sarnus-Eve-Neidon,,True,3,Success Success Success,3671.9876728975246,,100
+Kerbin-Duna-Jool-Duna-Sarnus-Neidon,,True,1,Success,3673.6764435728815,,101
+Kerbin-Urlum-Eve-Jool-Sarnus-Neidon,,True,1,Success,3673.906254697881,,102
+Kerbin-Sarnus-Kerbin-Eve-Neidon,,True,1,Success,3678.0345955237835,,103
+Kerbin-Sarnus-Eve-Jool-Sarnus-Neidon,,True,3,Success Incidental Incidental,3680.7084381651694,,104
+Kerbin-Eve-Kerbin-Sarnus-Eve-Neidon,,True,3,Success Success Success,3681.821917706865,,105
+Kerbin-Eve-Jool-Sarnus-Neidon,,True,3,Incidental Incidental Success,3685.898629738545,,106
+Kerbin-Eve-Jool-Kerbin-Neidon,,True,3,Incidental Incidental Success,3690.9515348594337,,107
+Kerbin-Jool-Duna-Jool-Eve-Neidon,,True,3,Success NonConvergence Incidental,3698.1580471304474,,108
+Kerbin-Sarnus-Eve-Jool-Eve-Neidon,,True,1,Success,3700.537428635937,,109
+Kerbin-Jool-Urlum-Jool-Eve-Neidon,,True,3,Success Incidental Success,3704.1055806004556,,110
+Kerbin-Sarnus-Kerbin-Jool-Eve-Neidon,,True,2,Success NonConvergence,3718.9521577512705,,111
+Kerbin-Sarnus-Kerbin-Neidon,,True,3,Incidental Incidental Success,3718.988784881058,,112
+Kerbin-Urlum-Jool-Neidon,,True,3,Success Success Success,3722.7647210018126,,113
+Kerbin-Jool-Urlum-Kerbin-Eve-Neidon,,True,3,Success Success Incidental,3730.547574414195,,114
+Kerbin-Jool-Sarnus-Eve-Urlum-Neidon,,True,3,Incidental Success Success,3737.7432369720827,,115
+Kerbin-Jool-Eve-Urlum-Sarnus-Neidon,,True,3,Success Success Success,3744.408202629976,,116
+Kerbin-Sarnus-Eve-Jool-Kerbin-Neidon,,True,1,Success,3782.7354468027456,,118
+Kerbin-Jool-Kerbin-Urlum-Sarnus-Neidon,,True,3,Success Incidental Incidental,3794.419978708719,,119
+Kerbin-Sarnus-Kerbin-Jool-Kerbin-Neidon,,True,1,Success,3797.1112789175463,,120
+Kerbin-Jool-Duna-Sarnus-Kerbin-Neidon,,True,3,NonConvergence NonConvergence Success,3808.2951619560286,,121
+Kerbin-Eve-Kerbin-Sarnus-Kerbin-Neidon,,True,3,Incidental Incidental Success,3812.7748884879616,,122
+Kerbin-Jool-Eve-Urlum-Kerbin-Neidon,,True,3,Success Success Success,3830.324910427121,,123
+Kerbin-Jool-Kerbin-Urlum-Eve-Neidon,,True,3,Success Success Incidental,3835.990004852445,,124
+Kerbin-Sarnus-Jool-Duna-Eve-Neidon,,True,1,Success,3841.5265121190814,,126
+Kerbin-Eve-Jool-Sarnus-Duna-Neidon,,True,3,NonConvergence NonConvergence Success,3856.9679658227883,,127
+Kerbin-Duna-Jool-Sarnus-Eve-Neidon,,True,1,Success,3876.852637358181,,129
+Kerbin-Jool-Eve-Sarnus-Moho-Neidon,,True,3,NonConvergence Success NonConvergence,3881.183544010707,,130
+Kerbin-Sarnus-Kerbin-Urlum-Neidon,,True,1,Success,3886.753621247301,,131
+Kerbin-Jool-Kerbin-Urlum-Kerbin-Neidon,,True,3,Incidental Success Success,3955.557107302644,,133
+Kerbin-Jool-Moho-Jool-Neidon,,True,3,NonConvergence Success Success,3978.7535795988642,,134
+Kerbin-Sarnus-Jool-Kerbin-Jool-Neidon,,True,1,Success,3984.9471825681576,,135
+Kerbin-Eve-Jool-Sarnus-Moho-Neidon,,True,3,NonConvergence Success Incidental,4089.5721196916093,,136
+Kerbin-Jool-Sarnus-Jool-Duna-Neidon,,True,3,NonConvergence NonConvergence Success,4100.0639940708825,,137
+Kerbin-Jool-Duna-Sarnus-Eve-Neidon,,True,3,Success NonConvergence NonConvergence,4107.380996934508,,138
+Kerbin-Jool-Moho-Sarnus-Kerbin-Neidon,,True,3,Success Success NonConvergence,4108.938979070388,,139
+Kerbin-Jool-Moho-Sarnus-Jool-Neidon,,True,2,Incidental Success,4190.004904413629,,140
+Kerbin-Jool-Duna-Jool-Urlum-Neidon,,True,3,NonConvergence Incidental Success,4230.952113626778,,141
+Kerbin-Jool-Moho-Sarnus-Neidon,,True,2,Success NonConvergence,4483.950285184739,,143
+Kerbin-Eve-Kerbin-Jool-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Eve-Jool-Duna-Jool-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Eve-Jool-Sarnus-Jool-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Eve-Sarnus-Neidon,,True,3,Incidental NonConvergence Incidental,,,
+Kerbin-Duna-Eve-Jool-Eve-Neidon,,True,3,Incidental Incidental NoSolution,,,
+Kerbin-Duna-Jool-Dres-Jool-Neidon,,True,1,NonConvergence,,,
+Kerbin-Duna-Jool-Duna-Jool-Neidon,,True,1,NonConvergence,,,
+Kerbin-Duna-Jool-Eve-Jool-Neidon,,True,2,Incidental Incidental,,,
+Kerbin-Duna-Jool-Neidon,,True,1,NonConvergence,,,
+Kerbin-Duna-Jool-Sarnus-Duna-Neidon,,True,1,NonConvergence,,,
+Kerbin-Duna-Jool-Sarnus-Kerbin-Neidon,,True,1,NonConvergence,,,
+Kerbin-Duna-Jool-Urlum-Neidon,,True,1,NonConvergence,,,
+Kerbin-Duna-Kerbin-Jool-Sarnus-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Eve-Dres-Eve-Neidon,,True,2,NonConvergence NonConvergence,,,
+Kerbin-Eve-Duna-Eve-Urlum-Neidon,,True,1,Incidental,,,
+Kerbin-Eve-Jool-Dres-Sarnus-Neidon,,True,1,Incidental,,,
+Kerbin-Eve-Jool-Moho-Sarnus-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Eve-Jool-Sarnus-Kerbin-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Eve-Jool-Urlum-Jool-Neidon,,True,3,Incidental NonConvergence NonConvergence,,,
+Kerbin-Eve-Jool-Urlum-Sarnus-Neidon,,True,1,Incidental,,,
+Kerbin-Eve-Kerbin-Duna-Jool-Neidon,,True,3,Incidental NonConvergence NonConvergence,,,
+Kerbin-Jool-Duna-Eve-Jool-Neidon,,True,3,NonConvergence Incidental Incidental,,,
+Kerbin-Jool-Duna-Eve-Sarnus-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Duna-Jool-Duna-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Duna-Jool-Kerbin-Neidon,,True,3,NonConvergence NonConvergence Incidental,,,
+Kerbin-Jool-Duna-Sarnus-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Eve-Duna-Jool-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Jool-Eve-Jool-Duna-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Eve-Jool-Moho-Neidon,,True,1,NonConvergence,,,
+Kerbin-Jool-Eve-Sarnus-Duna-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Eve-Urlum-Moho-Neidon,,True,2,NonConvergence NonConvergence,,,
+Kerbin-Jool-Kerbin-Duna-Jool-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Jool-Kerbin-Eve-Neidon,,True,2,Incidental Incidental,,,
+Kerbin-Jool-Kerbin-Sarnus-Moho-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Moho-Jool-Kerbin-Neidon,,True,2,NonConvergence NonConvergence,,,
+Kerbin-Jool-Sarnus-Duna-Neidon,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Jool-Sarnus-Moho-Jool-Neidon,,True,3,Incidental NonConvergence Incidental,,,
+Kerbin-Jool-Sarnus-Moho-Neidon,,True,2,NonConvergence NonConvergence,,,
+Kerbin-Jool-Urlum-Kerbin-Sarnus-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Sarnus-Urlum-Jool-Eve-Neidon,,True,2,Incidental Incidental,,,
+Kerbin-Sarnus-Urlum-Jool-Kerbin-Neidon,,True,1,Incidental,,,
+Kerbin-Urlum-Eve-Sarnus-Neidon,,True,3,Incidental Incidental Incidental,,,
+Kerbin-Urlum-Jool-Kerbin-Neidon,,True,1,Incidental,,,
+Kerbin-Urlum-Jool-Sarnus-Neidon,,True,2,Incidental Incidental,,,

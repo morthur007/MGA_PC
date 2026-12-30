@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net472</TargetFramework><OutputType>Exe</OutputType><AssemblyName>Flight</AssemblyName><LangVersion>latest</LangVersion></PropertyGroup><ItemGroup><Reference Include="MGA_PC.Core"><HintPath>../exp/Retooled/MGA_PC.Core.dll</HintPath></Reference></ItemGroup></Project>

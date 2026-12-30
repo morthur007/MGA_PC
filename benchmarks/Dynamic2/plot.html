@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><title>Convergência • MGA_PC</title>
+<style>body{font:16px system-ui;margin:3% auto;width:94%;max-width:1250px;background:#11202b;color:#e0f3f2}select{padding:7px;font:inherit}svg{width:100%}text{fill:#bbd1d7;font:13px system-ui}b{margin-right:16px}td,th{padding:.45em;text-align:right;border-bottom:1px solid #456}table{width:100%;font-variant-numeric:tabular-nums}</style>
+<h1>Convergência por posição</h1>
+<select id="scenario"></select> <select id="rank"></select> <select id="range"><option value="0">Até o fim</option><option>30</option><option>120</option><option>300</option></select>
+<p id="legend"></p><div id="chart"></div><table id="cost"></table>
+<p>As linhas registram publicações reais. Os pontos mostram o produto na conclusão de cada execução com orçamento de 10 s. A diferença usa a mesma posição final da revisão. Eixo de tempo linear em segundos. A linha tracejada marca o fim da fase A revisada.</p>
+<script>
+const data=INJECT_JSON,colors=['#48e3c1','#8fafff','#ffb548','#ee88dd'],names=['Revisada','Anterior','Produto 10 s','Controle anterior 10 s'],keys=['dynamic','old','current','prior10'];
+for(const k of Object.keys(data))scenario.add(new Option(({j0:'Jool',j100:'Jool +100',j200:'Jool +200',moho:'Moho',opm:'Neidon',duna:'Duna'})[k],k))
+for(let i=0;i<5;i++)rank.add(new Option('Posição '+(i+1),i))
+legend.innerHTML=names.map((n,i)=>'<b style="color:'+colors[i]+'">'+n+'</b>').join('')
+function plot(){
+let d=data[scenario.value],k=+rank.value,series=keys.map((key,i)=>(i<2?d[key]:[d[key]]).filter(a=>a[1].length>k).map(([t,r])=>[t,r[k]])),end=+range.value||Math.max(...series.flat().map(a=>a[0])),goal=series[0].at(-1)[1]
+chart.innerHTML=[0,goal].map(base=>{
+let v=series.flat().filter(a=>a[0]<=end).map(a=>a[1]-base),lo=Math.floor(Math.min(...v,goal-base)/10)*10,hi=Math.ceil(Math.max(...v,goal-base)/10)*10+1,X=t=>80+920*t/end,Y=j=>232-195*(j-base-lo)/(hi-lo),s='<svg viewBox="0 0 1030 270"><text x="10" y="16">'+(base?'Diferença':'Δv')+' (m/s)</text>'
+for(let i=0;i<=5;i++){let y=232-39*i,x=80+i*184;s+='<path stroke="#354956" d="M80 '+y+'H1000"/><text x="4" y="'+(y+4)+'">'+(lo+i*(hi-lo)/5).toFixed(1)+'</text><text x="'+(x-6)+'" y="256">'+(end*i/5).toFixed(1)+'</text>'}
+for(let t of [10,d.dynamicA])if(t<=end)s+='<path stroke="#789" stroke-dasharray="4 4" d="M'+X(t)+' 28V232"/>'
+series.forEach((r,i)=>{let a=r.filter(p=>p[0]<=end);if(!a.length)return
+if(i<2)s+='<path fill="none" stroke="'+colors[i]+'" stroke-width="2" d="'+a.map(([t,j],l)=>(l?'H':'M')+X(t)+(l?'V':' ')+Y(j)).join(' ')+'"/>'
+for(let [t,j] of a)s+='<circle cx="'+X(t)+'" cy="'+Y(j)+'" r="'+[2,2,7,4][i]+'" fill="'+colors[i]+'"><title>'+names[i]+' · '+t.toFixed(3)+' s · '+(j-base).toFixed(3)+' m/s</title></circle>'})
+return s+'</svg>'}).join('')
+cost.innerHTML='<tr><th>Tempo</th>'+names.map(n=>'<th>'+n+' · Δv (dif.)</th>').join('')+'</tr>'+[10,d.dynamicA,30,60,120,300,Infinity].map(t=>'<tr><td>'+(isFinite(t)?t.toFixed(2)+' s':'Final')+'</td>'+series.map(a=>{let p=a.filter(x=>x[0]<=t).at(-1);return '<td>'+(p?p[1].toFixed(2)+' ('+(p[1]-goal).toFixed(2)+')':'—')+'</td>'}).join('')+'</tr>').join('')}
+scenario.onchange=rank.onchange=range.onchange=plot;plot()
+</script>

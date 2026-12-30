@@ -1,0 +1,56 @@
+route,reference,corridor,trials,status,J,reference_rank,rank
+Kerbin-Duna-Kerbin-Jool,1789.9963111302168,True,3,Incidental Incidental Incidental,,1,
+Kerbin-Eve-Kerbin-Jool,2366.964162046416,True,3,Incidental Success Success,3046.4356396446137,2,14
+Kerbin-Duna-Eve-Kerbin-Jool,2413.274908839826,True,3,Incidental Success Success,2851.3989743795664,3,7
+Kerbin-Eve-Kerbin-Eve-Jool,2482.796849565786,True,3,Incidental Success Incidental,2985.0143595003956,4,11
+Kerbin-Jool,2484.205840280649,True,3,Success Success Success,2620.0753521147153,5,2
+Kerbin-Duna-Kerbin-Duna-Kerbin-Jool,2580.1734002435037,True,3,Incidental Success Success,2658.937156279569,6,4
+Kerbin-Duna-Eve-Jool,2614.5329975913164,True,3,Success Incidental Incidental,2626.9319736138923,7,3
+Kerbin-Eve-Jool,2655.467128951463,True,3,Success Success Success,2673.772217008331,8,5
+Kerbin-Eve-Kerbin-Duna-Jool,2707.9324483058967,True,3,Incidental Success Incidental,2732.9761578591733,9,6
+Kerbin-Duna-Jool,2832.840721815738,True,3,NonConvergence NonConvergence NonConvergence,,10,
+Kerbin-Eve-Duna-Kerbin-Jool,2861.4359567596725,True,3,Success Success Success,2885.9927315123964,11,9
+Kerbin-Eve-Duna-Kerbin-Duna-Jool,2940.558618288775,True,3,Success Success Incidental,3013.018876918892,12,12
+Kerbin-Duna-Kerbin-Duna-Eve-Jool,2970.0864426225294,True,3,Success Success Success,2966.750827966998,13,10
+Kerbin-Duna-Kerbin-Duna-Jool,3088.8104641496166,False,0,,,14,
+Kerbin-Duna-Eve-Duna-Jool,3115.662150091053,True,3,Incidental Success Incidental,3141.686484886943,15,16
+Kerbin-Eeloo-Jool,3413.9361639825015,False,0,,,16,
+Kerbin-Eve-Duna-Eve-Duna-Jool,3476.252892597553,True,3,Incidental Success Success,3280.3285654660403,17,18
+Kerbin-Duna-Eve-Kerbin-Eve-Jool,3620.043517920748,False,0,,,18,
+Kerbin-Eve-Eeloo-Jool,3696.7294130363016,False,0,,,19,
+Kerbin-Eve-Duna-Jool,3977.089265253654,False,0,,,20,
+Kerbin-Eve-Duna-Eve-Kerbin-Jool,4119.253837328548,False,0,,,21,
+Kerbin-Eeloo-Dres-Jool,4453.09551999121,False,0,,,22,
+Kerbin-Duna-Eeloo-Jool,4599.720465088735,False,0,,,23,
+Kerbin-Duna-Eve-Duna-Kerbin-Jool,4646.6047750311955,False,0,,,24,
+Kerbin-Duna-Kerbin-Eve-Duna-Jool,4655.712568377897,False,0,,,25,
+Kerbin-Duna-Eve-Kerbin-Duna-Jool,4814.589332046348,False,0,,,26,
+Kerbin-Dres-Duna-Jool,5004.372383733582,False,0,,,27,
+Kerbin-Duna-Kerbin-Eve-Kerbin-Jool,5160.060063378452,False,0,,,28,
+Kerbin-Eve-Dres-Jool,6153.614756309863,False,0,,,29,
+Kerbin-Moho-Jool,6203.187314648927,False,0,,,30,
+Kerbin-Moho-Kerbin-Jool,6212.172079363216,False,0,,,31,
+Kerbin-Duna-Eve-Duna-Dres-Jool,6683.527790499353,False,0,,,32,
+Kerbin-Duna-Moho-Kerbin-Duna-Jool,7437.734560142204,False,0,,,33,
+Kerbin-Dres-Eeloo-Jool,7452.482035636429,False,0,,,34,
+Kerbin-Duna-Dres-Kerbin-Dres-Jool,7850.8772076089,False,0,,,35,
+Kerbin-Duna-Dres-Kerbin-Duna-Jool,7870.323292135656,False,0,,,36,
+Kerbin-Dres-Duna-Dres-Jool,8051.859252183152,False,0,,,37,
+Kerbin-Eve-Kerbin-Eve-Duna-Jool,8503.509256461566,False,0,,,38,
+Kerbin-Dres-Jool,8682.045780961935,False,0,,,39,
+Kerbin-Moho-Eve-Jool,8884.457565352865,False,0,,,40,
+Kerbin-Duna-Eeloo-Dres-Jool,9292.401830014642,False,0,,,41,
+Kerbin-Duna-Dres-Eve-Kerbin-Jool,9875.528131281932,False,0,,,42,
+Kerbin-Duna-Moho-Eve-Kerbin-Jool,12873.272419205437,False,0,,,43,
+Kerbin-Duna-Dres-Kerbin-Eve-Jool,12893.349103996292,False,0,,,44,
+Kerbin-Duna-Dres-Duna-Eve-Jool,18152.237227779027,False,0,,,45,
+Kerbin-Duna-Kerbin-Duna-Dres-Jool,20656.16315844289,False,0,,,46,
+Kerbin-Duna-Dres-Duna-Dres-Jool,21940.476922570117,False,0,,,47,
+Kerbin-Eve-Kerbin-Eve-Kerbin-Jool,,True,3,Success Success Success,2245.5144062637173,,1
+Kerbin-Eve-Kerbin-Duna-Kerbin-Jool,,True,3,Success Incidental Success,2876.09690393526,,8
+Kerbin-Eve-Dres-Eve-Kerbin-Jool,,True,3,Incidental Success Success,3045.326396551652,,13
+Kerbin-Eve-Duna-Eve-Jool,,True,3,Incidental Success Success,3103.5781131820972,,15
+Kerbin-Eve-Dres-Kerbin-Eve-Jool,,True,3,NonConvergence Success Success,3271.1289441883437,,17
+Kerbin-Eve-Kerbin-Duna-Eve-Jool,,True,3,Incidental Incidental Success,3642.2248445971472,,19
+Kerbin-Duna-Eve-Duna-Eve-Jool,,True,3,NonConvergence NonConvergence NonConvergence,,,
+Kerbin-Dres-Kerbin-Dres-Jool,,True,3,NonConvergence NonConvergence NonConvergence,,,

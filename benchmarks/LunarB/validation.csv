@@ -1,0 +1,16 @@
+case,rank,sequence,final,replay,moon
+j0,1,Kerbin-Duna-Kerbin-Jool,1789.406335087973,1789.406335087973,Laythe
+j0,2,Kerbin-Eve-Kerbin-Eve-Kerbin-Jool,2063.4862859590676,2063.4862859590676,Laythe
+j0,3,Kerbin-Eve-Kerbin-Eve-Jool,2328.8377673856949,2328.8377673856949,Laythe
+j0,4,Kerbin-Eve-Kerbin-Jool,2372.0265193022915,2372.0265193022915,Laythe
+j0,5,Kerbin-Duna-Eve-Kerbin-Jool,2439.2632297284426,2439.2632297284426,Laythe
+j100,1,Kerbin-Duna-Kerbin-Jool,1789.670898106983,1789.670898106983,Laythe
+j100,2,Kerbin-Eve-Kerbin-Eve-Kerbin-Jool,2213.0004409250473,2213.0004409250473,Laythe
+j100,3,Kerbin-Eve-Kerbin-Eve-Jool,2363.5461677101907,2363.5461677101907,Laythe
+j100,4,Kerbin-Eve-Kerbin-Jool,2376.8943340910473,2376.8943340910473,Laythe
+j100,5,Kerbin-Duna-Eve-Kerbin-Jool,2412.9755071292366,2412.9755071292366,Laythe
+neidon,1,Kerbin-Eve-Kerbin-Eve-Jool-Neidon,2446.6660517634978,2446.6660517634978,Thatmo
+neidon,2,Kerbin-Eve-Kerbin-Jool-Sarnus-Neidon,2624.5012952740444,2624.5012952740444,Thatmo
+neidon,3,Kerbin-Eve-Kerbin-Jool-Neidon,2718.9487135885806,2718.9487135885806,Thatmo
+neidon,4,Kerbin-Duna-Eve-Jool-Neidon,2748.4834185326131,2748.4834185326131,Thatmo
+neidon,5,Kerbin-Duna-Eve-Jool-Urlum-Neidon,2775.8180585658633,2775.8180585658633,Thatmo

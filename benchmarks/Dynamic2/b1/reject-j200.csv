@@ -1,0 +1,10 @@
+seed,ratio,pointCost,status,reason,iterations,disposition
+43,2,2809.8345371833357,NonConvergence,step,17,no anchor
+43,2,2810.041935562871,NonConvergence,step,2,no anchor
+43,2,2810.089147442033,NonConvergence,step,2,no anchor
+43,2,2810.708227734892,NonConvergence,step,1,no anchor
+43,2,2811.8297914095792,NonConvergence,step,2,no anchor
+43,2,2851.3184759685264,NonConvergence,step,10,no anchor
+43,2,2865.222067642428,NonConvergence,step,1,no anchor
+43,2,2916.7018682882695,NonConvergence,step,1,no anchor
+43,2,2922.071717559336,NonConvergence,step,1,no anchor

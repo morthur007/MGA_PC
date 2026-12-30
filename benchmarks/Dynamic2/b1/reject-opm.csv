@@ -1,0 +1,11 @@
+seed,ratio,pointCost,status,reason,iterations,disposition
+2097,2,2794.419546043248,NonConvergence,step,1,no anchor
+2097,2,2922.8434074977145,NonConvergence,step,1,no anchor
+2097,2,4081.785328343706,NonConvergence,step,1,no anchor
+2097,2,4335.469571084123,NonConvergence,step,1,no anchor
+2097,2,4337.861124962517,NonConvergence,step,1,no anchor
+2097,2,4736.241442526654,NonConvergence,step,1,no anchor
+2097,2,4863.725521224913,NonConvergence,step,1,no anchor
+2097,2,5043.493534256151,NonConvergence,step,1,no anchor
+2097,2,5255.343345714532,NonConvergence,step,1,no anchor
+2097,2,5302.557440853255,NonConvergence,step,1,no anchor

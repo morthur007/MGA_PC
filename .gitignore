@@ -27,3 +27,32 @@ Thumbs.db
 dumps/
 snapshots/
 GameData/
+
+# Local binaries, diagnostics and personal configuration
+*.dll
+*.exe
+*.pdb
+*.exe.config
+*.dmp
+*.binlog
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*.sfs
+*.craft
+# Derived research traces and packaging artifacts. Keep fixtures and replays.
+benchmarks/**/*.full
+benchmarks/**/*.alloc
+benchmarks/**/*.progress
+benchmarks/**/*.before
+benchmarks/**/*.diff
+benchmarks/**/SHA256.txt
+benchmarks/Dynamic2/mix/audit*.json
+benchmarks/Dynamic2/**/dev.txt
+benchmarks/Dynamic2/**/incremental.txt
+benchmarks/Dynamic2/entrega/arquivos.txt
+benchmarks/Dynamic2/replay/eve.txt
+benchmarks/Dynamic2/replay/result.txt
+benchmarks/Regioes/*.local
